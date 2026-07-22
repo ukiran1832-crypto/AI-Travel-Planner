@@ -84,7 +84,7 @@ CRITICAL RULES:
 
   try {
     const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-flash',
+      model: 'gemini-2.5-flash',
       generationConfig: {
         responseMimeType: 'application/json',
       },
@@ -154,8 +154,30 @@ Return ONLY valid JSON matching this schema:
   }
 };
 
+const CITY_COORDINATES: Record<string, { lat: number; lng: number }> = {
+  'paris': { lat: 48.8566, lng: 2.3522 },
+  'tokyo': { lat: 35.6762, lng: 139.6503 },
+  'kyoto': { lat: 35.0116, lng: 135.7681 },
+  'new york': { lat: 40.7128, lng: -74.0060 },
+  'london': { lat: 51.5074, lng: -0.1278 },
+  'rome': { lat: 41.9028, lng: 12.4964 },
+  'bali': { lat: -8.4095, lng: 115.1889 },
+  'barcelona': { lat: 41.3851, lng: 2.1734 },
+  'sydney': { lat: -33.8688, lng: 151.2093 },
+  'amalfi': { lat: 40.6340, lng: 14.6027 },
+};
+
+function getCityCoords(destination: string) {
+  const normalized = destination.toLowerCase();
+  for (const [city, coords] of Object.entries(CITY_COORDINATES)) {
+    if (normalized.includes(city)) return coords;
+  }
+  return { lat: 35.6762, lng: 139.6503 };
+}
+
 function generateFallbackItinerary(input: GenerateItineraryInput, totalDays: number) {
   const dest = input.destination || 'Paris, France';
+  const baseCoords = getCityCoords(dest);
   const sampleDays = [];
 
   for (let i = 1; i <= totalDays; i++) {
@@ -175,8 +197,8 @@ function generateFallbackItinerary(input: GenerateItineraryInput, totalDays: num
           place_name: `${dest} Historic Center & Landmark`,
           description: `Start your day at the iconic historic core of ${dest}. Marvel at architecture and grab artisanal coffee.`,
           address: `Central Square, ${dest}`,
-          latitude: 48.8566 + (i * 0.005),
-          longitude: 2.3522 + (i * 0.005),
+          latitude: baseCoords.lat + (i * 0.005),
+          longitude: baseCoords.lng + (i * 0.005),
           rating: 4.8,
           estimated_cost: 20.00,
           estimated_duration_mins: 120,
@@ -188,8 +210,8 @@ function generateFallbackItinerary(input: GenerateItineraryInput, totalDays: num
           place_name: `Top Rated Bistro & Local Market`,
           description: `Savor authentic local cuisine prepared with fresh seasonal ingredients in a lively atmosphere.`,
           address: `Gourmet Quarter, ${dest}`,
-          latitude: 48.8606 + (i * 0.005),
-          longitude: 2.3422 + (i * 0.005),
+          latitude: baseCoords.lat + 0.004 + (i * 0.005),
+          longitude: baseCoords.lng - 0.003 + (i * 0.005),
           rating: 4.7,
           estimated_cost: 35.00,
           estimated_duration_mins: 90,
@@ -201,8 +223,8 @@ function generateFallbackItinerary(input: GenerateItineraryInput, totalDays: num
           place_name: `Sunset Promenade & Scenic Overlook`,
           description: `End your evening taking in breathtaking panoramic sunset views across the skyline of ${dest}.`,
           address: `Overlook Hill, ${dest}`,
-          latitude: 48.8530 + (i * 0.005),
-          longitude: 2.3490 + (i * 0.005),
+          latitude: baseCoords.lat - 0.003 + (i * 0.005),
+          longitude: baseCoords.lng + 0.004 + (i * 0.005),
           rating: 4.9,
           estimated_cost: 15.00,
           estimated_duration_mins: 90,
@@ -215,8 +237,8 @@ function generateFallbackItinerary(input: GenerateItineraryInput, totalDays: num
   return {
     title: `${totalDays}-Day Signature Experience in ${dest}`,
     destination: dest,
-    destination_lat: 48.8566,
-    destination_lng: 2.3522,
+    destination_lat: baseCoords.lat,
+    destination_lng: baseCoords.lng,
     total_estimated_cost: totalDays * 70,
     cover_image_url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=1200',
     days: sampleDays,
