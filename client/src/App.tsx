@@ -3,14 +3,23 @@ import { Compass, Sparkles, MapPin, Calendar, HeartHandshake } from 'lucide-reac
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthModal } from './components/auth/AuthModal';
 import { UserProfileDropdown } from './components/auth/UserProfileDropdown';
+import { TripWizardModal } from './components/planner/TripWizardModal';
+import { TripView } from './components/planner/TripView';
+import { Trip } from './types/trip';
 
-function NavigationHeader({ onOpenAuth }: { onOpenAuth: () => void }) {
+function NavigationHeader({
+  onOpenAuth,
+  onOpenWizard,
+}: {
+  onOpenAuth: () => void;
+  onOpenWizard: () => void;
+}) {
   const { user } = useAuth();
 
   return (
     <header className="sticky top-0 z-40 glass-panel border-b border-white/10 px-6 py-4">
       <div className="max-w-7xl mx-auto flex items-center justify-between">
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center space-x-3 cursor-pointer">
           <div className="p-2 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 shadow-glow">
             <Compass className="w-6 h-6 text-white" />
           </div>
@@ -26,23 +35,23 @@ function NavigationHeader({ onOpenAuth }: { onOpenAuth: () => void }) {
         </nav>
 
         <div className="flex items-center space-x-3">
+          <button
+            onClick={onOpenWizard}
+            className="px-4 py-2 rounded-xl text-sm font-medium bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-glow transition-all flex items-center space-x-1.5"
+          >
+            <Sparkles className="w-4 h-4 text-blue-300" />
+            <span>New AI Trip</span>
+          </button>
+
           {user ? (
             <UserProfileDropdown />
           ) : (
-            <>
-              <button
-                onClick={onOpenAuth}
-                className="px-4 py-2 rounded-xl text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-all"
-              >
-                Sign In
-              </button>
-              <button
-                onClick={onOpenAuth}
-                className="px-4 py-2 rounded-xl text-sm font-medium bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-glow transition-all"
-              >
-                Start Planning
-              </button>
-            </>
+            <button
+              onClick={onOpenAuth}
+              className="px-4 py-2 rounded-xl text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-all"
+            >
+              Sign In
+            </button>
           )}
         </div>
       </div>
@@ -52,11 +61,34 @@ function NavigationHeader({ onOpenAuth }: { onOpenAuth: () => void }) {
 
 function MainAppContent() {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
-  const { user } = useAuth();
+  const [isWizardOpen, setIsWizardOpen] = useState(false);
+  const [activeTrip, setActiveTrip] = useState<Trip | null>(null);
+
+  const handleTripGenerated = (trip: Trip) => {
+    setActiveTrip(trip);
+  };
+
+  if (activeTrip) {
+    return (
+      <TripView
+        trip={activeTrip}
+        onBackToHome={() => setActiveTrip(null)}
+        onUpdateTrip={(updated) => setActiveTrip(updated)}
+        onExportPdf={() => alert('PDF export feature generating print layout...')}
+        onShare={() => {
+          navigator.clipboard?.writeText(window.location.href);
+          alert('Shareable trip link copied to clipboard!');
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0b0f19] text-gray-100 selection:bg-blue-500 selection:text-white">
-      <NavigationHeader onOpenAuth={() => setIsAuthOpen(true)} />
+      <NavigationHeader
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onOpenWizard={() => setIsWizardOpen(true)}
+      />
 
       {/* Main Content Hero */}
       <main className="flex-1 flex flex-col items-center justify-center text-center px-4 pt-16 pb-24 max-w-5xl mx-auto relative overflow-hidden">
@@ -84,10 +116,11 @@ function MainAppContent() {
 
         <div className="flex items-center space-x-4 mb-12">
           <button
-            onClick={() => setIsAuthOpen(true)}
-            className="px-8 py-4 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold text-base shadow-glow transition-all transform hover:-translate-y-0.5"
+            onClick={() => setIsWizardOpen(true)}
+            className="px-8 py-4 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold text-base shadow-glow transition-all transform hover:-translate-y-0.5 flex items-center space-x-2"
           >
-            {user ? 'Create New AI Trip' : 'Get Started - Free'}
+            <Sparkles className="w-5 h-5 text-blue-300" />
+            <span>Plan AI Trip Now</span>
           </button>
         </div>
 
@@ -114,6 +147,12 @@ function MainAppContent() {
       </main>
 
       <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
+
+      <TripWizardModal
+        isOpen={isWizardOpen}
+        onClose={() => setIsWizardOpen(false)}
+        onTripGenerated={handleTripGenerated}
+      />
 
       {/* Footer */}
       <footer className="glass-panel border-t border-white/10 py-6 text-center text-sm text-gray-500">
