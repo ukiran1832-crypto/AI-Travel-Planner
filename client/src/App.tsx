@@ -1,37 +1,62 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Compass, Sparkles, MapPin, Calendar, HeartHandshake } from 'lucide-react';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthModal } from './components/auth/AuthModal';
+import { UserProfileDropdown } from './components/auth/UserProfileDropdown';
 
-export default function App() {
+function NavigationHeader({ onOpenAuth }: { onOpenAuth: () => void }) {
+  const { user } = useAuth();
+
+  return (
+    <header className="sticky top-0 z-40 glass-panel border-b border-white/10 px-6 py-4">
+      <div className="max-w-7xl mx-auto flex items-center justify-between">
+        <div className="flex items-center space-x-3">
+          <div className="p-2 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 shadow-glow">
+            <Compass className="w-6 h-6 text-white" />
+          </div>
+          <span className="text-xl font-bold font-sans tracking-tight bg-gradient-to-r from-white via-gray-200 to-blue-400 bg-clip-text text-transparent">
+            WanderAI
+          </span>
+        </div>
+
+        <nav className="hidden md:flex items-center space-x-6 text-sm font-medium text-gray-300">
+          <a href="#features" className="hover:text-blue-400 transition-colors">Features</a>
+          <a href="#how-it-works" className="hover:text-blue-400 transition-colors">How it Works</a>
+          <a href="#explore" className="hover:text-blue-400 transition-colors">Explore Trips</a>
+        </nav>
+
+        <div className="flex items-center space-x-3">
+          {user ? (
+            <UserProfileDropdown />
+          ) : (
+            <>
+              <button
+                onClick={onOpenAuth}
+                className="px-4 py-2 rounded-xl text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-all"
+              >
+                Sign In
+              </button>
+              <button
+                onClick={onOpenAuth}
+                className="px-4 py-2 rounded-xl text-sm font-medium bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-glow transition-all"
+              >
+                Start Planning
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function MainAppContent() {
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const { user } = useAuth();
+
   return (
     <div className="min-h-screen flex flex-col bg-[#0b0f19] text-gray-100 selection:bg-blue-500 selection:text-white">
-      {/* Navigation Header */}
-      <header className="sticky top-0 z-50 glass-panel border-b border-white/10 px-6 py-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 shadow-glow">
-              <Compass className="w-6 h-6 text-white animate-spin-slow" />
-            </div>
-            <span className="text-xl font-bold font-sans tracking-tight bg-gradient-to-r from-white via-gray-200 to-blue-400 bg-clip-text text-transparent">
-              WanderAI
-            </span>
-          </div>
-
-          <nav className="hidden md:flex items-center space-x-6 text-sm font-medium text-gray-300">
-            <a href="#features" className="hover:text-blue-400 transition-colors">Features</a>
-            <a href="#how-it-works" className="hover:text-blue-400 transition-colors">How it Works</a>
-            <a href="#explore" className="hover:text-blue-400 transition-colors">Explore Trips</a>
-          </nav>
-
-          <div className="flex items-center space-x-3">
-            <button className="px-4 py-2 rounded-xl text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-all">
-              Sign In
-            </button>
-            <button className="px-4 py-2 rounded-xl text-sm font-medium bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-glow transition-all">
-              Start Planning
-            </button>
-          </div>
-        </div>
-      </header>
+      <NavigationHeader onOpenAuth={() => setIsAuthOpen(true)} />
 
       {/* Main Content Hero */}
       <main className="flex-1 flex flex-col items-center justify-center text-center px-4 pt-16 pb-24 max-w-5xl mx-auto relative overflow-hidden">
@@ -57,6 +82,15 @@ export default function App() {
           Describe your dream trip, budget, and travel style. Get a personalized multi-day itinerary with geotagged maps, budget forecasts, and local hidden gems in seconds.
         </p>
 
+        <div className="flex items-center space-x-4 mb-12">
+          <button
+            onClick={() => setIsAuthOpen(true)}
+            className="px-8 py-4 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold text-base shadow-glow transition-all transform hover:-translate-y-0.5"
+          >
+            {user ? 'Create New AI Trip' : 'Get Started - Free'}
+          </button>
+        </div>
+
         {/* Feature Pill Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-4xl text-left mt-6">
           <div className="glass-panel p-6 rounded-2xl hover:border-blue-500/40 transition-all group">
@@ -79,10 +113,20 @@ export default function App() {
         </div>
       </main>
 
+      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
+
       {/* Footer */}
       <footer className="glass-panel border-t border-white/10 py-6 text-center text-sm text-gray-500">
         <p>© 2026 WanderAI - AI Travel Planner. All rights reserved.</p>
       </footer>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <MainAppContent />
+    </AuthProvider>
   );
 }
