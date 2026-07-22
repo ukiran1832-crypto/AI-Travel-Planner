@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import aiRoutes from './routes/aiRoutes.js';
 
 dotenv.config();
 
@@ -13,6 +14,9 @@ app.use(cors({
   credentials: true,
 }));
 app.use(express.json());
+
+// Routes
+app.use('/api/v1/ai', aiRoutes);
 
 // Health Check Endpoint
 app.get('/api/v1/health', (req, res) => {
