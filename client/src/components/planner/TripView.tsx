@@ -14,6 +14,7 @@ import {
 import { Activity, Trip } from '../../types/trip';
 import { DayTimeline } from './DayTimeline';
 import { GoogleMapViewer } from '../maps/GoogleMapViewer';
+import { exportTripToPdf, exportTripToIcs } from '../../utils/exportHelpers';
 
 interface TripViewProps {
   trip: Trip;

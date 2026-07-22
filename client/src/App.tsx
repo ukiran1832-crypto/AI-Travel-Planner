@@ -6,6 +6,7 @@ import { UserProfileDropdown } from './components/auth/UserProfileDropdown';
 import { TripWizardModal } from './components/planner/TripWizardModal';
 import { TripView } from './components/planner/TripView';
 import { Trip } from './types/trip';
+import { exportTripToPdf, exportTripToIcs } from './utils/exportHelpers';
 
 function NavigationHeader({
   onOpenAuth,
@@ -74,10 +75,11 @@ function MainAppContent() {
         trip={activeTrip}
         onBackToHome={() => setActiveTrip(null)}
         onUpdateTrip={(updated) => setActiveTrip(updated)}
-        onExportPdf={() => alert('PDF export feature generating print layout...')}
+        onExportPdf={() => exportTripToPdf(activeTrip)}
+        onExportIcs={() => exportTripToIcs(activeTrip)}
         onShare={() => {
           navigator.clipboard?.writeText(window.location.href);
-          alert('Shareable trip link copied to clipboard!');
+          alert('✨ Trip link copied to clipboard! Share it with your travel buddies.');
         }}
       />
     );
