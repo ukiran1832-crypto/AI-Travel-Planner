@@ -2,20 +2,25 @@
 @tailwind components;
 @tailwind utilities;
 
-.wander-map-marker {
-  background: #2563eb;
-  border: 2px solid #fff;
-  border-radius: 9999px 9999px 9999px 0;
-  color: #fff;
-  display: grid;
-  font-size: 12px;
-  font-weight: 700;
-  height: 28px;
-  place-items: center;
-  transform: rotate(-45deg);
-  width: 28px;
+.custom-osm-marker {
+  transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
-.wander-map-marker span { transform: rotate(45deg); }
+.custom-osm-marker:hover {
+  transform: scale(1.18);
+  z-index: 1000 !important;
+}
+
+.leaflet-popup-content-wrapper {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-radius: 12px !important;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3) !important;
+  padding: 4px !important;
+}
+
+.leaflet-popup-tip {
+  background: #ffffff !important;
+}
 
 @layer base {
   body {

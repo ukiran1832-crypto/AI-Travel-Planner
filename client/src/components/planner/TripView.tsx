@@ -14,6 +14,7 @@ import {
 import { Activity, Trip } from '../../types/trip';
 import { DayTimeline } from './DayTimeline';
 import { ActivityModal } from './ActivityModal';
+import { WeatherForecastCard } from './WeatherForecastCard';
 import { OpenStreetMapViewer } from '../maps/OpenStreetMapViewer';
 import { geocodePlace, swapActivityApi } from '../../services/api';
 
@@ -180,7 +181,16 @@ export const TripView: React.FC<TripViewProps> = ({
             centerLat={trip.destination_lat}
             centerLng={trip.destination_lng}
             activities={currentDay?.activities || []}
+            allActivities={days.flatMap((day) => day.activities || [])}
             onSelectActivity={(act) => setSelectedActivity(act)}
+          />
+        </div>
+        <div className="lg:col-span-12">
+          <WeatherForecastCard
+            destination={trip.destination}
+            latitude={trip.destination_lat}
+            longitude={trip.destination_lng}
+            tripDays={trip.total_days}
           />
         </div>
       </main>
