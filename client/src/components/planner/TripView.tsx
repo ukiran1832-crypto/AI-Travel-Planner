@@ -13,8 +13,9 @@ import {
 } from 'lucide-react';
 import { Activity, Trip } from '../../types/trip';
 import { DayTimeline } from './DayTimeline';
-import { GoogleMapViewer } from '../maps/GoogleMapViewer';
-import { exportTripToPdf, exportTripToIcs } from '../../utils/exportHelpers';
+import { ActivityModal } from './ActivityModal';
+import { OpenStreetMapViewer } from '../maps/OpenStreetMapViewer';
+import { geocodePlace, swapActivityApi } from '../../services/api';
 
 interface TripViewProps {
   trip: Trip;
@@ -37,48 +38,50 @@ export const TripView: React.FC<TripViewProps> = ({
   const [selectedActivity, setSelectedActivity] = useState<Activity | undefined>(
     trip.days?.[0]?.activities?.[0]
   );
+  const [addDayIndex, setAddDayIndex] = useState<number | null>(null);
 
   const days = trip.days || [];
   const currentDay = days[activeDayIdx] || days[0];
 
-  const handleSwapActivity = (activityToSwap: Activity) => {
+  const handleSwapActivity = async (activityToSwap: Activity) => {
     if (!trip.days) return;
-    const newDays = [...trip.days];
+    const newDays = trip.days.map((day) => ({ ...day, activities: [...day.activities] }));
     const dayActivities = newDays[activeDayIdx].activities;
     const actIndex = dayActivities.findIndex((a) => a.place_name === activityToSwap.place_name);
 
     if (actIndex !== -1) {
-      dayActivities[actIndex] = {
-        ...activityToSwap,
-        place_name: `AI Refined: ${activityToSwap.place_name} Alternative`,
-        description: `Upgraded alternative activity curated specifically by Gemini AI for your preferences.`,
-        estimated_cost: Math.round(activityToSwap.estimated_cost * 1.1),
-      };
-      onUpdateTrip({ ...trip, days: newDays });
+      try {
+        const excluded = newDays.flatMap((day) => day.activities.map((activity) => activity.place_name));
+        const replacement = await swapActivityApi(trip.destination, activityToSwap.place_name, activityToSwap.category, excluded);
+        dayActivities[actIndex] = { ...replacement, order_index: activityToSwap.order_index, time_slot: activityToSwap.time_slot };
+        setSelectedActivity(dayActivities[actIndex]);
+        onUpdateTrip({ ...trip, days: newDays });
+      } catch (error) {
+        alert(error instanceof Error ? error.message : 'Unable to swap this activity.');
+      }
     }
   };
 
   const handleDeleteActivity = (dayIndex: number, activityIndex: number) => {
     if (!trip.days) return;
-    const newDays = [...trip.days];
+    const newDays = trip.days.map((day) => ({ ...day, activities: [...day.activities] }));
     newDays[dayIndex].activities.splice(activityIndex, 1);
     onUpdateTrip({ ...trip, days: newDays });
   };
 
-  const handleAddActivity = (dayIndex: number) => {
-    if (!trip.days) return;
-    const newDays = [...trip.days];
-    const newAct: Activity = {
-      time_slot: 'Afternoon',
-      order_index: newDays[dayIndex].activities.length + 1,
-      place_name: `New Custom Stop in ${trip.destination}`,
-      description: `User defined custom place added to itinerary.`,
-      estimated_cost: 20,
-      estimated_duration_mins: 60,
-      category: 'Sightseeing',
-    };
-    newDays[dayIndex].activities.push(newAct);
-    onUpdateTrip({ ...trip, days: newDays });
+  const handleAddActivity = (dayIndex: number) => setAddDayIndex(dayIndex);
+  const handleSaveCustomActivity = async (activity: Activity) => {
+    if (!trip.days || addDayIndex === null) return;
+    try {
+      const location = await geocodePlace(`${activity.place_name}, ${activity.address || trip.destination}`);
+      const newDays = trip.days.map((day) => ({ ...day, activities: [...day.activities] }));
+      const activities = newDays[addDayIndex].activities;
+      activities.push({ ...activity, address: location.address || activity.address, latitude: location.latitude, longitude: location.longitude, order_index: activities.length + 1 });
+      onUpdateTrip({ ...trip, days: newDays });
+      setAddDayIndex(null);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Unable to verify this location.');
+    }
   };
 
   return (
@@ -170,18 +173,18 @@ export const TripView: React.FC<TripViewProps> = ({
           />
         </div>
 
-        {/* Right Col: Google Map (5 cols) */}
+        {/* Right Col: OpenStreetMap (5 cols) */}
         <div className="lg:col-span-5 h-[500px] lg:h-[calc(100vh-140px)] sticky top-24">
-          <GoogleMapViewer
+          <OpenStreetMapViewer
             destination={trip.destination}
             centerLat={trip.destination_lat}
             centerLng={trip.destination_lng}
             activities={currentDay?.activities || []}
-            selectedActivityId={selectedActivity?.id}
             onSelectActivity={(act) => setSelectedActivity(act)}
           />
         </div>
       </main>
+      <ActivityModal isOpen={addDayIndex !== null} dayIndex={addDayIndex ?? 0} onClose={() => setAddDayIndex(null)} onSave={handleSaveCustomActivity} />
     </div>
   );
 };

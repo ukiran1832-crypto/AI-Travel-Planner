@@ -22,17 +22,6 @@ interface TripWizardModalProps {
   onTripGenerated: (trip: Trip) => void;
 }
 
-const POPULAR_DESTINATIONS = [
-  'Paris, France',
-  'Tokyo, Japan',
-  'New York, USA',
-  'Rome, Italy',
-  'Bali, Indonesia',
-  'London, UK',
-  'Kyoto, Japan',
-  'Barcelona, Spain',
-];
-
 const COMPANIONS: { id: TravelCompanion; label: string; icon: string }[] = [
   { id: 'solo', label: 'Solo Traveler', icon: '👤' },
   { id: 'couple', label: 'Couple / Romantic', icon: '👩‍❤️‍👨' },
@@ -67,16 +56,13 @@ export const TripWizardModal: React.FC<TripWizardModalProps> = ({
   onTripGenerated,
 }) => {
   const [step, setStep] = useState(1);
-  const [destination, setDestination] = useState('Tokyo, Japan');
-  const [startDate, setStartDate] = useState('2026-09-10');
-  const [endDate, setEndDate] = useState('2026-09-14');
-  const [companion, setCompanion] = useState<TravelCompanion>('couple');
+  const today = new Date().toISOString().slice(0, 10);
+  const [destination, setDestination] = useState('');
+  const [startDate, setStartDate] = useState(today);
+  const [endDate, setEndDate] = useState(today);
+  const [companion, setCompanion] = useState<TravelCompanion>('solo');
   const [budgetTier, setBudgetTier] = useState<BudgetTier>('moderate');
-  const [selectedInterests, setSelectedInterests] = useState<string[]>([
-    'Culinary & Street Food',
-    'Museums & History',
-    'Hidden Local Gems',
-  ]);
+  const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [customPrompt, setCustomPrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationTip, setGenerationTip] = useState('Analyzing city maps & local hot spots...');
@@ -92,6 +78,14 @@ export const TripWizardModal: React.FC<TripWizardModalProps> = ({
   };
 
   const handleGenerate = async () => {
+    if (!destination.trim()) {
+      alert('Enter a destination before generating your itinerary.');
+      return;
+    }
+    if (new Date(`${endDate}T00:00:00`) < new Date(`${startDate}T00:00:00`)) {
+      alert('End date must be on or after the start date.');
+      return;
+    }
     setIsGenerating(true);
 
     const tips = [
@@ -209,26 +203,6 @@ export const TripWizardModal: React.FC<TripWizardModalProps> = ({
                           placeholder="e.g. Paris, Tokyo, Amalfi Coast..."
                           className="w-full pl-10 pr-4 py-3 rounded-xl glass-input text-sm font-medium"
                         />
-                      </div>
-                    </div>
-
-                    {/* Popular Chips */}
-                    <div>
-                      <span className="text-[11px] font-medium text-gray-400 block mb-2">Popular Destinations</span>
-                      <div className="flex flex-wrap gap-2">
-                        {POPULAR_DESTINATIONS.map((dest) => (
-                          <button
-                            key={dest}
-                            onClick={() => setDestination(dest)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                              destination === dest
-                                ? 'bg-blue-600 text-white shadow-glow'
-                                : 'bg-white/5 hover:bg-white/10 text-gray-300 border border-white/5'
-                            }`}
-                          >
-                            {dest}
-                          </button>
-                        ))}
                       </div>
                     </div>
 

@@ -13,7 +13,6 @@ export interface Activity {
   address?: string;
   latitude?: number;
   longitude?: number;
-  google_place_id?: string;
   rating?: number;
   photo_url?: string;
   estimated_cost: number;

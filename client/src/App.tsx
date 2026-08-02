@@ -130,7 +130,7 @@ function MainAppContent() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-4xl text-left mt-6">
           <div className="glass-panel p-6 rounded-2xl hover:border-blue-500/40 transition-all group">
             <MapPin className="w-8 h-8 text-blue-400 mb-4 group-hover:scale-110 transition-transform" />
-            <h3 className="text-lg font-semibold text-white mb-1">Google Maps Route Sync</h3>
+            <h3 className="text-lg font-semibold text-white mb-1">OpenStreetMap Route View</h3>
             <p className="text-sm text-gray-400">Interactive day-by-day routes with exact location markers, photos, & open hours.</p>
           </div>
 

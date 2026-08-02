@@ -3,7 +3,7 @@ import { LogOut, User, DollarSign, ChevronDown, Check } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export const UserProfileDropdown: React.FC = () => {
-  const { profile, user, signOut, isDemoMode, updateCurrency } = useAuth();
+  const { profile, user, signOut, updateCurrency } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [isCurrencyOpen, setIsCurrencyOpen] = useState(false);
 
@@ -43,14 +43,7 @@ export const UserProfileDropdown: React.FC = () => {
             <p className="text-xs font-semibold text-white truncate">
               {profile?.full_name || 'Traveler'}
             </p>
-            <p className="text-[11px] text-gray-400 truncate">
-              {user?.email || 'alex.traveler@example.com'}
-            </p>
-            {isDemoMode && (
-              <span className="inline-block mt-1 px-2 py-0.5 rounded-md bg-blue-500/20 text-[10px] text-blue-300 font-medium border border-blue-500/30">
-                Demo Account Mode
-              </span>
-            )}
+            <p className="text-[11px] text-gray-400 truncate">{user?.email}</p>
           </div>
 
           {/* Currency Switcher Dropdown */}
@@ -71,8 +64,13 @@ export const UserProfileDropdown: React.FC = () => {
                 {currencies.map((curr) => (
                   <button
                     key={curr}
-                    onClick={() => {
-                      updateCurrency(curr);
+                    onClick={async () => {
+                      try {
+                        await updateCurrency(curr);
+                      } catch {
+                        // The displayed selection remains unchanged on a failed save.
+                        return;
+                      }
                       setIsCurrencyOpen(false);
                     }}
                     className={`px-2 py-1 text-xs rounded-lg text-left flex items-center justify-between ${

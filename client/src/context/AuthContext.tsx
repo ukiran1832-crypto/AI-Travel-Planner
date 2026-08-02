@@ -8,13 +8,11 @@ interface AuthContextType {
   profile: UserProfile | null;
   session: Session | null;
   loading: boolean;
-  isDemoMode: boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<{ error: any }>;
   signUpWithEmail: (email: string, password: string, fullName: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
-  enableDemoUser: () => void;
-  updateCurrency: (currency: string) => void;
+  updateCurrency: (currency: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -24,7 +22,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [isDemoMode, setIsDemoMode] = useState<boolean>(false);
 
   useEffect(() => {
     // Check initial Supabase session
@@ -70,14 +67,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (data) {
         setProfile(data);
       } else {
-        // Create initial fallback profile
-        const newProfile: UserProfile = {
-          id: userId,
-          email: email,
-          full_name: email.split('@')[0],
-          preferred_currency: 'USD',
-        };
-        setProfile(newProfile);
+        setProfile(null);
       }
     } catch (err) {
       console.error('Error fetching profile:', err);
@@ -89,9 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signInWithGoogle = async () => {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: {
-        redirectTo: window.location.origin,
-      },
+      options: { redirectTo: `${window.location.origin}/` },
     });
     if (error) throw error;
   };
@@ -103,7 +91,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     if (!error && data.user) {
       setUser(data.user);
-      setIsDemoMode(false);
     }
     return { error };
   };
@@ -126,29 +113,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
     setSession(null);
     setProfile(null);
-    setIsDemoMode(false);
   };
 
-  const enableDemoUser = () => {
-    const demoUser: Partial<User> = {
-      id: 'demo-user-123',
-      email: 'alex.traveler@example.com',
-    };
-    const demoProfile: UserProfile = {
-      id: 'demo-user-123',
-      email: 'alex.traveler@example.com',
-      full_name: 'Alex Morgan (Demo)',
-      avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
-      preferred_currency: 'USD',
-    };
-    setUser(demoUser as User);
-    setProfile(demoProfile);
-    setIsDemoMode(true);
-    setLoading(false);
-  };
-
-  const updateCurrency = (currency: string) => {
+  const updateCurrency = async (currency: string) => {
     if (profile) {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ preferred_currency: currency })
+        .eq('id', profile.id);
+      if (error) throw error;
       setProfile({ ...profile, preferred_currency: currency });
     }
   };
@@ -160,12 +133,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         profile,
         session,
         loading,
-        isDemoMode,
         signInWithGoogle,
         signInWithEmail,
         signUpWithEmail,
         signOut,
-        enableDemoUser,
         updateCurrency,
       }}
     >

@@ -62,7 +62,6 @@ CREATE TABLE IF NOT EXISTS public.activities (
   address TEXT,
   latitude DOUBLE PRECISION,
   longitude DOUBLE PRECISION,
-  google_place_id VARCHAR(255),
   rating NUMERIC(3, 2),
   photo_url TEXT,
   estimated_cost NUMERIC(10, 2) DEFAULT 0,
@@ -79,6 +78,7 @@ ALTER TABLE public.activities ENABLE ROW LEVEL SECURITY;
 
 -- Profiles Policies
 CREATE POLICY "Users can read own profile" ON public.profiles FOR SELECT USING (auth.uid() = id);
+CREATE POLICY "Users can insert own profile" ON public.profiles FOR INSERT WITH CHECK (auth.uid() = id);
 CREATE POLICY "Users can update own profile" ON public.profiles FOR UPDATE USING (auth.uid() = id);
 
 -- Trips Policies
@@ -92,3 +92,35 @@ CREATE POLICY "Users can manage itinerary days for their trips" ON public.itiner
 -- Activities Policies
 CREATE POLICY "Users can manage activities for their trips" ON public.activities 
   FOR ALL USING (EXISTS (SELECT 1 FROM public.trips WHERE trips.id = activities.trip_id AND trips.user_id = auth.uid()));
+
+-- Keep application data structurally consistent.
+ALTER TABLE public.itinerary_days ADD CONSTRAINT itinerary_days_trip_day_unique UNIQUE (trip_id, day_number);
+ALTER TABLE public.activities ADD CONSTRAINT activities_day_order_unique UNIQUE (day_id, order_index);
+
+-- Provision a profile for every email or OAuth account at signup. This avoids a
+-- client-side fabricated profile and works for both Google and email auth.
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER SET search_path = public
+AS $$
+BEGIN
+  INSERT INTO public.profiles (id, email, full_name, avatar_url)
+  VALUES (
+    NEW.id,
+    NEW.email,
+    COALESCE(NEW.raw_user_meta_data ->> 'full_name', NEW.raw_user_meta_data ->> 'name'),
+    NEW.raw_user_meta_data ->> 'avatar_url'
+  )
+  ON CONFLICT (id) DO UPDATE SET
+    email = EXCLUDED.email,
+    full_name = COALESCE(EXCLUDED.full_name, public.profiles.full_name),
+    avatar_url = COALESCE(EXCLUDED.avatar_url, public.profiles.avatar_url);
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT OR UPDATE OF email, raw_user_meta_data ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();

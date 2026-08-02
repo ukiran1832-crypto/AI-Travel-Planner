@@ -1,246 +1,92 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import dotenv from 'dotenv';
+import { geocode } from './geocodingService.js';
 
 dotenv.config();
-
-const apiKey = process.env.GEMINI_API_KEY || '';
+const apiKey = process.env.GEMINI_API_KEY;
 const genAI = apiKey ? new GoogleGenerativeAI(apiKey) : null;
+const modelName = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
+const categories = ['Dining', 'Sightseeing', 'Activity', 'Transport', 'Hotel', 'Culture'] as const;
+const slots = ['Morning', 'Afternoon', 'Evening', 'Night'] as const;
 
 export interface GenerateItineraryInput {
-  destination: string;
-  startDate: string;
-  endDate: string;
-  companion: string;
-  budgetTier: string;
-  interests: string[];
-  customPrompt?: string;
+  destination: string; startDate: string; endDate: string; companion: string;
+  budgetTier: string; interests: string[]; customPrompt?: string;
 }
 
-export const generateItineraryWithGemini = async (input: GenerateItineraryInput) => {
-  const { destination, startDate, endDate, companion, budgetTier, interests, customPrompt } = input;
+type RawActivity = { time_slot?: string; order_index?: number; place_name?: string; description?: string; address?: string; rating?: number; estimated_cost?: number; estimated_duration_mins?: number; category?: string };
+type RawItinerary = { title?: string; days?: Array<{ title?: string; summary?: string; activities?: RawActivity[] }> };
 
-  // Calculate total days
-  const start = new Date(startDate);
-  const end = new Date(endDate);
-  const totalDays = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 3600 * 24)) + 1);
+function dateRange(startDate: string, endDate: string) {
+  const start = new Date(`${startDate}T00:00:00Z`); const end = new Date(`${endDate}T00:00:00Z`);
+  const days = Math.floor((end.getTime() - start.getTime()) / 86400000) + 1;
+  if (!Number.isInteger(days) || days < 1 || days > 31) throw new Error('Trip dates must span between 1 and 31 days.');
+  return { start, days };
+}
 
-  // System Prompt for structured JSON response
-  const prompt = `
-You are a world-class travel guide and concierge API.
-Generate a highly detailed, realistic, and tailored ${totalDays}-day travel itinerary for "${destination}".
+function cleanText(value: unknown, fallback = '') { return typeof value === 'string' ? value.trim() : fallback; }
+function normalizedName(value: string) { return value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
 
-Trip Parameters:
-- Destination: ${destination}
-- Dates: ${startDate} to ${endDate} (${totalDays} total days)
-- Travelers: ${companion}
-- Budget Tier: ${budgetTier}
-- Special Interests: ${interests.join(', ')}
-${customPrompt ? `- Custom Requests: ${customPrompt}` : ''}
-
-CRITICAL RULES:
-1. Provide realistic latitude and longitude coordinates for the destination city and for EVERY activity place.
-2. For each day, include 3 to 4 distinct activities categorized by time_slot ('Morning', 'Afternoon', 'Evening', 'Night').
-3. Categories must be one of: 'Dining', 'Sightseeing', 'Activity', 'Transport', 'Hotel', 'Culture'.
-4. Provide estimated costs in USD numeric values.
-5. Return strictly VALID JSON without markdown surrounding codeblocks if possible, adhering to this exact schema:
-
-{
-  "title": "Unforgettable ${totalDays}-Day ${destination} Adventure",
-  "destination": "${destination}",
-  "destination_lat": number,
-  "destination_lng": number,
-  "total_estimated_cost": number,
-  "cover_image_url": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=1200",
-  "days": [
-    {
-      "day_number": 1,
-      "date": "${startDate}",
-      "title": "Day Title",
-      "summary": "Brief summary of day focus",
-      "activities": [
-        {
-          "time_slot": "Morning",
-          "order_index": 1,
-          "place_name": "Specific Real Place Name",
-          "description": "Engaging 2-sentence description of what to do here.",
-          "address": "Full real street address or district",
-          "latitude": number,
-          "longitude": number,
-          "rating": 4.7,
-          "estimated_cost": 25.00,
-          "estimated_duration_mins": 90,
-          "category": "Sightseeing"
-        }
-      ]
+async function normalizeItinerary(raw: RawItinerary, input: GenerateItineraryInput) {
+  const { start, days } = dateRange(input.startDate, input.endDate);
+  const destination = await geocode(input.destination);
+  if (!destination) throw new Error(`We could not find "${input.destination}". Enter a more specific city, region, or country.`);
+  if (!Array.isArray(raw.days) || raw.days.length < days) throw new Error('The AI response did not contain all itinerary days. Please try again.');
+  const seen = new Set<string>();
+  const outputDays = [];
+  for (let dayIndex = 0; dayIndex < days; dayIndex += 1) {
+    const source = raw.days[dayIndex];
+    const activities = Array.isArray(source.activities) ? source.activities : [];
+    const outputActivities = [];
+    for (const activity of activities) {
+      const placeName = cleanText(activity.place_name);
+      const name = normalizedName(placeName);
+      if (!placeName || seen.has(name) || outputActivities.length >= 4) continue;
+      const location = await geocode(`${placeName}, ${input.destination}`);
+      if (!location) continue;
+      seen.add(name);
+      outputActivities.push({
+        time_slot: slots.includes(activity.time_slot as typeof slots[number]) ? activity.time_slot : slots[outputActivities.length],
+        order_index: outputActivities.length + 1,
+        place_name: placeName,
+        description: cleanText(activity.description, `Visit ${placeName}.`),
+        address: location.address || cleanText(activity.address, input.destination),
+        latitude: location.latitude, longitude: location.longitude,
+        rating: typeof activity.rating === 'number' ? Math.min(5, Math.max(0, activity.rating)) : undefined,
+        estimated_cost: typeof activity.estimated_cost === 'number' && activity.estimated_cost >= 0 ? activity.estimated_cost : 0,
+        estimated_duration_mins: typeof activity.estimated_duration_mins === 'number' && activity.estimated_duration_mins > 0 ? activity.estimated_duration_mins : 60,
+        category: categories.includes(activity.category as typeof categories[number]) ? activity.category : 'Sightseeing',
+      });
     }
-  ]
-}
-`;
-
-  if (!genAI) {
-    console.warn('⚠️ GEMINI_API_KEY is not configured. Returning fallback mock itinerary.');
-    return generateFallbackItinerary(input, totalDays);
+    if (outputActivities.length < 3) throw new Error(`The AI returned too few verifiable unique places for day ${dayIndex + 1}. Please try again.`);
+    const date = new Date(start); date.setUTCDate(start.getUTCDate() + dayIndex);
+    outputDays.push({ day_number: dayIndex + 1, date: date.toISOString().slice(0, 10), title: cleanText(source.title, `Day ${dayIndex + 1}`), summary: cleanText(source.summary), activities: outputActivities });
   }
-
-  try {
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-2.5-flash',
-      generationConfig: {
-        responseMimeType: 'application/json',
-      },
-    });
-
-    const result = await model.generateContent(prompt);
-    const responseText = result.response.text();
-    return JSON.parse(responseText);
-  } catch (error: any) {
-    console.error('❌ Gemini API Error:', error.message || error);
-    return generateFallbackItinerary(input, totalDays);
-  }
-};
-
-export const swapActivityWithGemini = async (destination: string, currentPlaceName: string, category: string) => {
-  const prompt = `
-Give 1 replacement activity recommendation for a trip to "${destination}".
-Replacing current activity: "${currentPlaceName}" (${category}).
-
-Return ONLY valid JSON matching this schema:
-{
-  "place_name": "New Alternative Place Name",
-  "description": "Short compelling description of why this is a great alternative.",
-  "address": "Address or location area",
-  "latitude": 0.0,
-  "longitude": 0.0,
-  "rating": 4.6,
-  "estimated_cost": 20.00,
-  "estimated_duration_mins": 60,
-  "category": "${category}"
-}
-`;
-
-  if (!genAI) {
-    return {
-      place_name: `Alternative Spot in ${destination}`,
-      description: `A fantastic alternative activity to replace ${currentPlaceName} featuring local charm.`,
-      address: `Central ${destination}`,
-      latitude: 48.8566,
-      longitude: 2.3522,
-      rating: 4.8,
-      estimated_cost: 30,
-      estimated_duration_mins: 75,
-      category,
-    };
-  }
-
-  try {
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-1.5-flash',
-      generationConfig: { responseMimeType: 'application/json' },
-    });
-    const result = await model.generateContent(prompt);
-    return JSON.parse(result.response.text());
-  } catch (error) {
-    return {
-      place_name: `Alternative Spot in ${destination}`,
-      description: `A fantastic alternative activity to replace ${currentPlaceName}.`,
-      address: `Central ${destination}`,
-      latitude: 48.8566,
-      longitude: 2.3522,
-      rating: 4.8,
-      estimated_cost: 30,
-      estimated_duration_mins: 75,
-      category,
-    };
-  }
-};
-
-const CITY_COORDINATES: Record<string, { lat: number; lng: number }> = {
-  'paris': { lat: 48.8566, lng: 2.3522 },
-  'tokyo': { lat: 35.6762, lng: 139.6503 },
-  'kyoto': { lat: 35.0116, lng: 135.7681 },
-  'new york': { lat: 40.7128, lng: -74.0060 },
-  'london': { lat: 51.5074, lng: -0.1278 },
-  'rome': { lat: 41.9028, lng: 12.4964 },
-  'bali': { lat: -8.4095, lng: 115.1889 },
-  'barcelona': { lat: 41.3851, lng: 2.1734 },
-  'sydney': { lat: -33.8688, lng: 151.2093 },
-  'amalfi': { lat: 40.6340, lng: 14.6027 },
-};
-
-function getCityCoords(destination: string) {
-  const normalized = destination.toLowerCase();
-  for (const [city, coords] of Object.entries(CITY_COORDINATES)) {
-    if (normalized.includes(city)) return coords;
-  }
-  return { lat: 35.6762, lng: 139.6503 };
-}
-
-function generateFallbackItinerary(input: GenerateItineraryInput, totalDays: number) {
-  const dest = input.destination || 'Paris, France';
-  const baseCoords = getCityCoords(dest);
-  const sampleDays = [];
-
-  for (let i = 1; i <= totalDays; i++) {
-    const d = new Date(input.startDate || Date.now());
-    d.setDate(d.getDate() + (i - 1));
-    const dateStr = d.toISOString().split('T')[0];
-
-    sampleDays.push({
-      day_number: i,
-      date: dateStr,
-      title: `Day ${i}: Exploring Key Highlights of ${dest}`,
-      summary: `Immerse yourself in top cultural landmarks, culinary delights, and scenic views in ${dest}.`,
-      activities: [
-        {
-          time_slot: 'Morning',
-          order_index: 1,
-          place_name: `${dest} Historic Center & Landmark`,
-          description: `Start your day at the iconic historic core of ${dest}. Marvel at architecture and grab artisanal coffee.`,
-          address: `Central Square, ${dest}`,
-          latitude: baseCoords.lat + (i * 0.005),
-          longitude: baseCoords.lng + (i * 0.005),
-          rating: 4.8,
-          estimated_cost: 20.00,
-          estimated_duration_mins: 120,
-          category: 'Sightseeing',
-        },
-        {
-          time_slot: 'Afternoon',
-          order_index: 2,
-          place_name: `Top Rated Bistro & Local Market`,
-          description: `Savor authentic local cuisine prepared with fresh seasonal ingredients in a lively atmosphere.`,
-          address: `Gourmet Quarter, ${dest}`,
-          latitude: baseCoords.lat + 0.004 + (i * 0.005),
-          longitude: baseCoords.lng - 0.003 + (i * 0.005),
-          rating: 4.7,
-          estimated_cost: 35.00,
-          estimated_duration_mins: 90,
-          category: 'Dining',
-        },
-        {
-          time_slot: 'Evening',
-          order_index: 3,
-          place_name: `Sunset Promenade & Scenic Overlook`,
-          description: `End your evening taking in breathtaking panoramic sunset views across the skyline of ${dest}.`,
-          address: `Overlook Hill, ${dest}`,
-          latitude: baseCoords.lat - 0.003 + (i * 0.005),
-          longitude: baseCoords.lng + 0.004 + (i * 0.005),
-          rating: 4.9,
-          estimated_cost: 15.00,
-          estimated_duration_mins: 90,
-          category: 'Culture',
-        },
-      ],
-    });
-  }
-
   return {
-    title: `${totalDays}-Day Signature Experience in ${dest}`,
-    destination: dest,
-    destination_lat: baseCoords.lat,
-    destination_lng: baseCoords.lng,
-    total_estimated_cost: totalDays * 70,
-    cover_image_url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=1200',
-    days: sampleDays,
+    title: cleanText(raw.title, `${days}-Day Trip to ${input.destination}`), destination: input.destination,
+    destination_lat: destination.latitude, destination_lng: destination.longitude, start_date: input.startDate, end_date: input.endDate,
+    total_days: days, companion: input.companion, budget_tier: input.budgetTier, interests: input.interests,
+    total_estimated_cost: outputDays.flatMap(day => day.activities).reduce((total, activity) => total + activity.estimated_cost, 0),
+    status: 'planned', is_public: false, days: outputDays,
   };
+}
+
+function requireModel() { if (!genAI) throw new Error('The itinerary service is not configured. Set GEMINI_API_KEY on the server.'); return genAI; }
+
+export async function generateItineraryWithGemini(input: GenerateItineraryInput) {
+  const { days } = dateRange(input.startDate, input.endDate);
+  const prompt = `Create a ${days}-day itinerary for ${input.destination}. Travelers: ${input.companion}. Budget: ${input.budgetTier}. Interests: ${input.interests.join(', ')}. ${input.customPrompt || ''}\nReturn JSON only: {"title":"...","days":[{"title":"...","summary":"...","activities":[{"time_slot":"Morning|Afternoon|Evening|Night","place_name":"specific real place","description":"...","estimated_cost":0,"estimated_duration_mins":60,"category":"Dining|Sightseeing|Activity|Transport|Hotel|Culture"}]}]}. Every activity name must be a real, distinct place in the requested destination; do not reuse a place anywhere in the trip. Include 3 or 4 activities per day.`;
+  const result = await requireModel().getGenerativeModel({ model: modelName, generationConfig: { responseMimeType: 'application/json' } }).generateContent(prompt);
+  return normalizeItinerary(JSON.parse(result.response.text()) as RawItinerary, input);
+}
+
+export async function swapActivityWithGemini(destination: string, currentPlaceName: string, category: string, excludedPlaceNames: string[] = []) {
+  const prompt = `Recommend one specific real ${category} place in ${destination} that is not any of: ${[currentPlaceName, ...excludedPlaceNames].join('; ')}. Return JSON only: {"place_name":"...","description":"...","estimated_cost":0,"estimated_duration_mins":60,"category":"${category}"}.`;
+  const result = await requireModel().getGenerativeModel({ model: modelName, generationConfig: { responseMimeType: 'application/json' } }).generateContent(prompt);
+  const raw = JSON.parse(result.response.text()) as RawActivity;
+  const placeName = cleanText(raw.place_name);
+  if (!placeName || new Set([currentPlaceName, ...excludedPlaceNames].map(normalizedName)).has(normalizedName(placeName))) throw new Error('The AI did not return a unique replacement. Please try again.');
+  const location = await geocode(`${placeName}, ${destination}`);
+  if (!location) throw new Error(`We could not verify the location of ${placeName}. Please try again.`);
+  return { time_slot: 'Afternoon', order_index: 1, place_name: placeName, description: cleanText(raw.description, `Visit ${placeName}.`), address: location.address || destination, latitude: location.latitude, longitude: location.longitude, estimated_cost: typeof raw.estimated_cost === 'number' ? Math.max(0, raw.estimated_cost) : 0, estimated_duration_mins: typeof raw.estimated_duration_mins === 'number' ? Math.max(1, raw.estimated_duration_mins) : 60, category: categories.includes(raw.category as typeof categories[number]) ? raw.category : 'Sightseeing' };
 }

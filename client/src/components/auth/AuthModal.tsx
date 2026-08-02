@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Mail, Lock, User, Sparkles, AlertCircle } from 'lucide-react';
+import { X, Mail, Lock, User, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 interface AuthModalProps {
@@ -16,7 +16,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail, enableDemoUser } = useAuth();
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuth();
 
   if (!isOpen) return null;
 
@@ -49,11 +49,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
     } catch (err: any) {
       setErrorMsg(err.message || 'Google Sign-In failed.');
     }
-  };
-
-  const handleDemoSignIn = () => {
-    enableDemoUser();
-    onClose();
   };
 
   return (
@@ -181,18 +176,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
               {isSubmitting ? 'Processing...' : isSignUp ? 'Create Account' : 'Sign In'}
             </button>
           </form>
-
-          {/* Quick Demo Login Option */}
-          <div className="mt-4 pt-4 border-t border-white/10">
-            <button
-              onClick={handleDemoSignIn}
-              type="button"
-              className="w-full py-2.5 px-4 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 text-blue-300 text-xs font-medium flex items-center justify-center space-x-2 transition-all"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-              <span>Instant Demo Mode (No Login Required)</span>
-            </button>
-          </div>
 
           {/* Toggle Login/Signup */}
           <div className="mt-5 text-center text-xs text-gray-400">
