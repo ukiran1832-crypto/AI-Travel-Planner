@@ -75,12 +75,12 @@ export const handleGeocode = async (req: Request, res: Response) => {
 
 export const handleSwapActivity = async (req: Request, res: Response) => {
   try {
-    const { destination, placeName, category, excludedPlaceNames } = req.body;
+    const { destination, placeName, category, excludedPlaceNames, currency, budgetTier } = req.body;
     if (!destination || !placeName) {
       return res.status(400).json({ error: 'Destination and placeName are required.' });
     }
 
-    const replacement = await swapActivityWithGemini(destination, placeName, category || 'Sightseeing', Array.isArray(excludedPlaceNames) ? excludedPlaceNames : []);
+    const replacement = await swapActivityWithGemini(destination, placeName, category || 'Sightseeing', Array.isArray(excludedPlaceNames) ? excludedPlaceNames : [], currency || 'USD', budgetTier || 'moderate');
     return res.json({ success: true, data: replacement });
   } catch (error) {
     return res.status(422).json({ error: error instanceof Error ? error.message : 'Failed to swap activity.' });

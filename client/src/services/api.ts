@@ -31,11 +31,13 @@ export const swapActivityApi = async (
   placeName: string,
   category: string,
   excludedPlaceNames: string[],
+  currency = 'USD',
+  budgetTier = 'moderate',
 ) => {
   const response = await fetch(`${API_BASE_URL}/ai/swap-activity`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ destination, placeName, category, excludedPlaceNames }),
+    body: JSON.stringify({ destination, placeName, category, excludedPlaceNames, currency, budgetTier }),
   });
   return parseResponse(response);
 };

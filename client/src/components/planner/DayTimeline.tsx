@@ -11,6 +11,7 @@ import {
   Compass,
 } from 'lucide-react';
 import { Activity, ItineraryDay } from '../../types/trip';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 interface DayTimelineProps {
   days: ItineraryDay[];
@@ -20,6 +21,8 @@ interface DayTimelineProps {
   onSwapActivity: (activity: Activity) => void;
   onDeleteActivity: (dayIndex: number, activityIndex: number) => void;
   onAddActivity: (dayIndex: number) => void;
+  currency: string;
+  currencySymbol?: string;
 }
 
 export const DayTimeline: React.FC<DayTimelineProps> = ({
@@ -30,6 +33,8 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
   onSwapActivity,
   onDeleteActivity,
   onAddActivity,
+  currency,
+  currencySymbol,
 }) => {
   const currentDay = days[activeDayIndex] || days[0];
 
@@ -165,7 +170,7 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
 
               <div className="flex items-center space-x-1 text-emerald-400 font-semibold">
                 <DollarSign className="w-3.5 h-3.5" />
-                <span>Est. ${activity.estimated_cost}</span>
+                <span>Est. {formatCurrencyAmount(activity.estimated_cost, currency, currencySymbol)}</span>
               </div>
 
               {activity.rating && (

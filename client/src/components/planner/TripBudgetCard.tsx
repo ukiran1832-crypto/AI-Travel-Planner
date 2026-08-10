@@ -1,46 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { DollarSign, Building, Utensils, Bus, Ticket, PieChart, Users, Calendar, ArrowRightLeft } from 'lucide-react';
 import { Trip, BudgetBreakdown } from '../../types/trip';
-import { convertCurrencyApi } from '../../services/api';
+import { formatCurrencyAmount, getCurrencySymbol } from '../../utils/currency';
 
 interface TripBudgetCardProps {
   trip: Trip;
 }
 
-const SUPPORTED_DISPLAY_CURRENCIES = [
-  { code: 'INR', label: 'INR (₹)', symbol: '₹' },
-  { code: 'USD', label: 'USD ($)', symbol: '$' },
-  { code: 'EUR', label: 'EUR (€)', symbol: '€' },
-  { code: 'AED', label: 'AED (د.إ)', symbol: 'د.إ' },
-  { code: 'GBP', label: 'GBP (£)', symbol: '£' },
-  { code: 'JPY', label: 'JPY (¥)', symbol: '¥' },
-  { code: 'AUD', label: 'AUD (A$)', symbol: 'A$' },
-  { code: 'CAD', label: 'CAD (C$)', symbol: 'C$' },
-  { code: 'SGD', label: 'SGD (S$)', symbol: 'S$' },
-  { code: 'SAR', label: 'SAR (﷼)', symbol: '﷼' },
-  { code: 'CHF', label: 'CHF (CHF)', symbol: 'CHF' },
-  { code: 'CNY', label: 'CNY (¥)', symbol: '¥' },
-];
-
 export const TripBudgetCard: React.FC<TripBudgetCardProps> = ({ trip }) => {
   const travelers = Math.max(1, trip.travelers_count || 1);
   const days = Math.max(1, trip.total_days || 1);
-  const baseCurrency = trip.currency || 'USD';
-
-  const [activeCurrency, setActiveCurrency] = useState<string>(baseCurrency);
-  const [breakdown, setBreakdown] = useState<BudgetBreakdown | undefined>(trip.budget_breakdown);
-  const [isConverting, setIsConverting] = useState<boolean>(false);
-
-  // Sync state if trip changes
-  useEffect(() => {
-    setActiveCurrency(trip.currency || 'USD');
-    setBreakdown(trip.budget_breakdown);
-  }, [trip]);
+  const activeCurrency = trip.currency || 'USD';
+  const breakdown = trip.budget_breakdown;
 
   // Default fallback calculation if breakdown is missing
   const activeBreakdown = breakdown || {
     currency: trip.currency || 'USD',
-    currency_symbol: '$',
+    currency_symbol: getCurrencySymbol(trip.currency || 'USD'),
     exchange_rate: 1,
     travel_to_destination: Math.round(trip.total_estimated_cost * 0.15),
     accommodation: Math.round(trip.total_estimated_cost * 0.37),
@@ -55,56 +31,7 @@ export const TripBudgetCard: React.FC<TripBudgetCardProps> = ({ trip }) => {
     per_traveler_per_day: Math.round(trip.total_estimated_cost / (travelers * days)),
   };
 
-  const handleCurrencyChange = async (newCurrency: string) => {
-    if (newCurrency === activeCurrency) return;
-    setIsConverting(true);
-    try {
-      const convert = async (amount: number) => {
-        const res = await convertCurrencyApi(amount, activeCurrency, newCurrency);
-        return res.convertedAmount;
-      };
-
-      const [travel, accom, food, local, act, misc] = await Promise.all([
-        convert(activeBreakdown.travel_to_destination),
-        convert(activeBreakdown.accommodation),
-        convert(activeBreakdown.food),
-        convert(activeBreakdown.local_transportation),
-        convert(activeBreakdown.activities),
-        convert(activeBreakdown.miscellaneous),
-      ]);
-
-      const total = travel + accom + food + local + act + misc;
-      const targetSymbol = SUPPORTED_DISPLAY_CURRENCIES.find((c) => c.code === newCurrency)?.symbol || newCurrency;
-
-      setBreakdown({
-        currency: newCurrency,
-        currency_symbol: targetSymbol,
-        exchange_rate: 1,
-        travel_to_destination: travel,
-        accommodation: accom,
-        food: food,
-        local_transportation: local,
-        transportation: travel + local,
-        activities: act,
-        miscellaneous: misc,
-        total: total,
-        per_traveler: Math.round(total / travelers),
-        per_day: Math.round(total / days),
-        per_traveler_per_day: Math.round(total / (travelers * days)),
-      });
-      setActiveCurrency(newCurrency);
-    } catch (err) {
-      console.warn('Currency conversion failed:', err);
-    } finally {
-      setIsConverting(false);
-    }
-  };
-
-  const formatAmount = (num: number) => {
-    const symbol = activeBreakdown.currency_symbol || '$';
-    const cleanNum = Math.round(num).toLocaleString('en-US');
-    return `${symbol}${cleanNum}`;
-  };
+  const formatAmount = (num: number) => formatCurrencyAmount(num, activeCurrency, activeBreakdown.currency_symbol);
 
   const categories = [
     { label: 'Travel to destination', amount: activeBreakdown.travel_to_destination, icon: ArrowRightLeft, color: 'text-cyan-400', bg: 'bg-cyan-500/10' },
@@ -142,23 +69,7 @@ export const TripBudgetCard: React.FC<TripBudgetCardProps> = ({ trip }) => {
           </p>
         </div>
 
-        {/* Currency Switcher */}
-        <div className="flex items-center space-x-2 bg-gray-900/80 p-1.5 rounded-2xl border border-white/10 self-start sm:self-auto">
-          <ArrowRightLeft className="w-4 h-4 text-emerald-400 ml-2" />
-          <span className="text-xs font-semibold text-gray-400">Currency:</span>
-          <select
-            value={activeCurrency}
-            disabled={isConverting}
-            onChange={(e) => handleCurrencyChange(e.target.value)}
-            className="bg-gray-800 text-white text-xs font-bold py-1.5 px-3 rounded-xl border border-white/10 focus:outline-none focus:border-emerald-500 transition-colors"
-          >
-            {SUPPORTED_DISPLAY_CURRENCIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <span className="text-xs font-semibold text-emerald-400 self-start sm:self-auto">Currency: {activeCurrency}</span>
       </div>
 
       {/* Main Budget Grid */}
@@ -215,7 +126,7 @@ export const TripBudgetCard: React.FC<TripBudgetCardProps> = ({ trip }) => {
           </div>
 
           <div className="mt-6 pt-3 border-t border-white/10 text-[10px] text-gray-400 text-center">
-            Estimated budget. Currency conversion is applied once using current rates ({activeCurrency}).
+            Estimated budget in the currency selected for this trip ({activeCurrency}).
           </div>
         </div>
       </div>

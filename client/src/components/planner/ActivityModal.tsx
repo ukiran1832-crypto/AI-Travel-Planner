@@ -9,6 +9,7 @@ interface ActivityModalProps {
   onSave: (activity: Activity) => void;
   initialActivity?: Activity;
   dayIndex: number;
+  currency: string;
 }
 
 export const ActivityModal: React.FC<ActivityModalProps> = ({
@@ -17,6 +18,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
   onSave,
   initialActivity,
   dayIndex,
+  currency,
 }) => {
   const [placeName, setPlaceName] = useState(initialActivity?.place_name || '');
   const [description, setDescription] = useState(initialActivity?.description || '');
@@ -138,7 +140,7 @@ export const ActivityModal: React.FC<ActivityModalProps> = ({
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-gray-400 mb-1">Est. Cost ($ USD)</label>
+                <label className="block text-xs font-medium text-gray-400 mb-1">Est. Cost ({currency})</label>
                 <input
                   type="number"
                   value={cost}

@@ -20,6 +20,7 @@ import { geocodePlace, swapActivityApi } from '../../services/api';
 
 import { TripBudgetCard } from './TripBudgetCard';
 import { ThemeToggle } from '../../context/ThemeContext';
+import { formatCurrencyAmount } from '../../utils/currency';
 
 interface TripViewProps {
   trip: Trip;
@@ -56,7 +57,7 @@ export const TripView: React.FC<TripViewProps> = ({
     if (actIndex !== -1) {
       try {
         const excluded = newDays.flatMap((day) => day.activities.map((activity) => activity.place_name));
-        const replacement = await swapActivityApi(trip.destination, activityToSwap.place_name, activityToSwap.category, excluded);
+        const replacement = await swapActivityApi(trip.destination, activityToSwap.place_name, activityToSwap.category, excluded, trip.currency, trip.budget_tier);
         dayActivities[actIndex] = { ...replacement, order_index: activityToSwap.order_index, time_slot: activityToSwap.time_slot };
         setSelectedActivity(dayActivities[actIndex]);
         onUpdateTrip({ ...trip, days: newDays });
@@ -135,7 +136,7 @@ export const TripView: React.FC<TripViewProps> = ({
 
                 <span className="flex items-center space-x-1 text-emerald-400 font-semibold">
                   <DollarSign className="w-3.5 h-3.5" />
-                  <span>Total Est: {trip.budget_breakdown?.currency_symbol || '$'}{trip.total_estimated_cost.toLocaleString()}</span>
+                  <span>Total Est: {formatCurrencyAmount(trip.total_estimated_cost, trip.currency, trip.budget_breakdown?.currency_symbol)}</span>
                 </span>
               </div>
             </div>
@@ -182,6 +183,8 @@ export const TripView: React.FC<TripViewProps> = ({
             onSwapActivity={handleSwapActivity}
             onDeleteActivity={handleDeleteActivity}
             onAddActivity={handleAddActivity}
+            currency={trip.currency}
+            currencySymbol={trip.budget_breakdown?.currency_symbol}
           />
         </div>
 
@@ -194,6 +197,8 @@ export const TripView: React.FC<TripViewProps> = ({
             activities={currentDay?.activities || []}
             allActivities={days.flatMap((day) => day.activities || [])}
             onSelectActivity={(act) => setSelectedActivity(act)}
+            currency={trip.currency}
+            currencySymbol={trip.budget_breakdown?.currency_symbol}
           />
         </div>
         <div className="lg:col-span-12 space-y-6">
@@ -206,7 +211,7 @@ export const TripView: React.FC<TripViewProps> = ({
           />
         </div>
       </main>
-      <ActivityModal isOpen={addDayIndex !== null} dayIndex={addDayIndex ?? 0} onClose={() => setAddDayIndex(null)} onSave={handleSaveCustomActivity} />
+      <ActivityModal isOpen={addDayIndex !== null} dayIndex={addDayIndex ?? 0} currency={trip.currency} onClose={() => setAddDayIndex(null)} onSave={handleSaveCustomActivity} />
     </div>
   );
 };

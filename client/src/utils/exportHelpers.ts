@@ -1,12 +1,13 @@
 import { Trip } from '../types/trip';
+import { formatCurrencyAmount, getCurrencySymbol } from './currency';
 
 export const formatTripForSharing = (trip: Trip) => {
-  const currencySymbol = trip.budget_breakdown?.currency_symbol || '';
   const currency = trip.currency || trip.budget_breakdown?.currency || 'USD';
+  const currencySymbol = trip.budget_breakdown?.currency_symbol || getCurrencySymbol(currency);
   const travelers = trip.travelers_count || 1;
   const itinerary = trip.days?.map((day) => {
     const activities = day.activities.map((activity) =>
-      `  - ${activity.time_slot}: ${activity.place_name} (${activity.category})${activity.address ? ` - ${activity.address}` : ''}`
+      `  - ${activity.time_slot}: ${activity.place_name} (${activity.category}) - ${formatCurrencyAmount(activity.estimated_cost, currency, currencySymbol)}${activity.address ? ` - ${activity.address}` : ''}`
     ).join('\n');
     return `Day ${day.day_number} - ${day.title}${day.date ? ` (${day.date})` : ''}\n${day.summary}\n${activities}`;
   }).join('\n\n') || 'Itinerary details are available in WanderAI.';
@@ -18,7 +19,7 @@ export const formatTripForSharing = (trip: Trip) => {
     `Duration: ${trip.total_days} days`,
     `Travelers: ${travelers} (${trip.companion})`,
     `Budget style: ${trip.budget_tier}`,
-    `Estimated total budget: ${currencySymbol}${Math.round(trip.total_estimated_cost).toLocaleString('en-US')} ${currency}`,
+    `Estimated total budget: ${formatCurrencyAmount(trip.total_estimated_cost, currency, currencySymbol)}`,
     '',
     'Day-by-day itinerary:',
     itinerary,
@@ -37,8 +38,8 @@ export const exportTripToPdf = (trip: Trip) => {
 
   const travelers = Math.max(1, trip.travelers_count || 1);
   const days = Math.max(1, trip.total_days || 1);
-  const currencySymbol = trip.budget_breakdown?.currency_symbol || '$';
   const currencyCode = trip.currency || 'USD';
+  const currencySymbol = trip.budget_breakdown?.currency_symbol || getCurrencySymbol(currencyCode);
 
   const bd = trip.budget_breakdown || {
     travel_to_destination: Math.round(trip.total_estimated_cost * 0.15),
@@ -54,7 +55,7 @@ export const exportTripToPdf = (trip: Trip) => {
     per_traveler_per_day: Math.round(trip.total_estimated_cost / (travelers * days)),
   };
 
-  const fmt = (num: number) => `${currencySymbol}${Math.round(num).toLocaleString('en-US')}`;
+  const fmt = (num: number) => formatCurrencyAmount(num, currencyCode, currencySymbol);
 
   const content = `
     <!DOCTYPE html>
@@ -129,7 +130,7 @@ export const exportTripToPdf = (trip: Trip) => {
               <div class="activity">
                 <p class="activity-title">${act.time_slot}: ${act.place_name} <span style="font-weight: normal; color: #6b7280;">(${act.category})</span></p>
                 <p class="activity-desc">${act.description}</p>
-                <p class="activity-meta">📍 ${act.address || trip.destination} | ⏱️ ${act.estimated_duration_mins} mins | 💵 Est. ${currencySymbol}${act.estimated_cost}</p>
+                <p class="activity-meta">📍 ${act.address || trip.destination} | ⏱️ ${act.estimated_duration_mins} mins | 💵 Est. ${fmt(act.estimated_cost)}</p>
               </div>
             `
               )
@@ -158,6 +159,8 @@ export const exportTripToPdf = (trip: Trip) => {
  * Generate and download an iCalendar (.ics) file for calendar apps.
  */
 export const exportTripToIcs = (trip: Trip) => {
+  const currencyCode = trip.currency || 'USD';
+  const currencySymbol = trip.budget_breakdown?.currency_symbol || getCurrencySymbol(currencyCode);
   let icsContent = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -172,7 +175,7 @@ export const exportTripToIcs = (trip: Trip) => {
       icsContent.push(
         'BEGIN:VEVENT',
         `SUMMARY:${act.place_name} (${trip.destination})`,
-        `DESCRIPTION:${act.description} (Category: ${act.category}, Est Cost: $${act.estimated_cost})`,
+        `DESCRIPTION:${act.description} (Category: ${act.category}, Est Cost: ${formatCurrencyAmount(act.estimated_cost, currencyCode, currencySymbol)})`,
         `LOCATION:${act.address || trip.destination}`,
         `DTSTART;VALUE=DATE:${cleanDate}`,
         `DTEND;VALUE=DATE:${cleanDate}`,

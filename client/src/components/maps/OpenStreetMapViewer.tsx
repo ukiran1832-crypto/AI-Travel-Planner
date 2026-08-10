@@ -3,6 +3,7 @@ import { divIcon, LatLngBounds, LatLngExpression } from 'leaflet';
 import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
 import { Activity } from '../../types/trip';
 import { geocodePlace } from '../../services/api';
+import { formatCurrencyAmount } from '../../utils/currency';
 import 'leaflet/dist/leaflet.css';
 
 interface OpenStreetMapViewerProps {
@@ -12,6 +13,8 @@ interface OpenStreetMapViewerProps {
   activities: Activity[];
   allActivities?: Activity[];
   onSelectActivity?: (activity: Activity) => void;
+  currency: string;
+  currencySymbol?: string;
 }
 
 const categoryStyles: Record<string, { bg: string; border: string; text: string; iconSvg: string; label: string }> = {
@@ -123,6 +126,8 @@ export function OpenStreetMapViewer({
   activities,
   allActivities,
   onSelectActivity,
+  currency,
+  currencySymbol,
 }: OpenStreetMapViewerProps) {
   const [viewMode, setViewMode] = useState<'day' | 'all'>('day');
   const [geocodedMap, setGeocodedMap] = useState<Record<string, { lat: number; lng: number; address?: string }>>({});
@@ -294,7 +299,7 @@ export function OpenStreetMapViewer({
                   <p className="text-xs text-gray-600 leading-normal mb-2">{activity.address || destination}</p>
                   {activity.estimated_cost > 0 && (
                     <div className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded inline-block">
-                      Est. ${activity.estimated_cost}
+                      Est. {formatCurrencyAmount(activity.estimated_cost, currency, currencySymbol)}
                     </div>
                   )}
                 </div>
