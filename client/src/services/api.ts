@@ -37,9 +37,9 @@ export const swapActivityApi = async (
   return parseResponse(response);
 };
 
-export const geocodePlace = async (query: string) => {
+export const geocodePlace = async (query: string, destination?: string) => {
   const response = await fetch(`${API_BASE_URL}/ai/geocode`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, destination }),
   });
   return parseResponse(response) as Promise<{ latitude: number; longitude: number; address: string }>;
 };

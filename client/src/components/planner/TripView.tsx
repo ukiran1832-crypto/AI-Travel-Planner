@@ -74,7 +74,7 @@ export const TripView: React.FC<TripViewProps> = ({
   const handleSaveCustomActivity = async (activity: Activity) => {
     if (!trip.days || addDayIndex === null) return;
     try {
-      const location = await geocodePlace(`${activity.place_name}, ${activity.address || trip.destination}`);
+      const location = await geocodePlace(`${activity.place_name}, ${activity.address || trip.destination}`, trip.destination);
       const newDays = trip.days.map((day) => ({ ...day, activities: [...day.activities] }));
       const activities = newDays[addDayIndex].activities;
       activities.push({ ...activity, address: location.address || activity.address, latitude: location.latitude, longitude: location.longitude, order_index: activities.length + 1 });

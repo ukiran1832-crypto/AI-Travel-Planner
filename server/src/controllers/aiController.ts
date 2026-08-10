@@ -22,9 +22,11 @@ export const handleGenerateItinerary = async (req: Request, res: Response) => {
 
 export const handleGeocode = async (req: Request, res: Response) => {
   const query = typeof req.body?.query === 'string' ? req.body.query.trim() : '';
+  const destination = typeof req.body?.destination === 'string' ? req.body.destination.trim() : undefined;
   if (!query) return res.status(400).json({ error: 'A location query is required.' });
   try {
-    const result = await geocode(query);
+    const destCoords = destination ? await geocode(destination, destination) : null;
+    const result = await geocode(query, destination, destCoords);
     if (!result) return res.status(404).json({ error: 'Location not found. Use a more specific address.' });
     return res.json({ success: true, data: result });
   } catch {

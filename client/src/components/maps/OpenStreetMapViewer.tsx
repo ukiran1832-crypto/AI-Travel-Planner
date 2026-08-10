@@ -129,7 +129,7 @@ export function OpenStreetMapViewer({
 
   const activeRawList = viewMode === 'all' && allActivities && allActivities.length > 0 ? allActivities : activities;
 
-  // Auto-geocode any activities missing lat/lng using OpenStreetMap Nominatim
+  // Auto-geocode any activities missing lat/lng using backend geocoding service
   useEffect(() => {
     let isCancelled = false;
     const unlocated = activeRawList.filter(
@@ -141,7 +141,7 @@ export function OpenStreetMapViewer({
     unlocated.forEach(async (act) => {
       try {
         const query = `${act.place_name}, ${act.address || destination}`;
-        const coords = await geocodePlace(query);
+        const coords = await geocodePlace(query, destination);
         if (!isCancelled && coords && Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)) {
           setGeocodedMap((prev) => ({
             ...prev,
@@ -158,13 +158,13 @@ export function OpenStreetMapViewer({
     };
   }, [activeRawList, destination, geocodedMap]);
 
-  // Clean and deduplicate locations for rendering map markers
+  // Clean and prepare locations for rendering all map markers without dropping valid places
   const locatedActivities = useMemo(() => {
     const seenNames = new Set<string>();
-    const seenCoords = new Set<string>();
     const result: Array<Activity & { lat: number; lng: number }> = [];
 
-    for (const act of activeRawList) {
+    for (let i = 0; i < activeRawList.length; i += 1) {
+      const act = activeRawList[i];
       let lat = act.latitude;
       let lng = act.longitude;
 
@@ -179,14 +179,22 @@ export function OpenStreetMapViewer({
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
 
       const normName = act.place_name.trim().toLowerCase();
-      // Round coords to 4 decimals (~10 meters precision) to deduplicate overlapping markers
-      const coordKey = `${lat!.toFixed(4)},${lng!.toFixed(4)}`;
-
-      if (seenNames.has(normName) || seenCoords.has(coordKey)) continue;
-
+      if (seenNames.has(normName)) continue;
       seenNames.add(normName);
-      seenCoords.add(coordKey);
-      result.push({ ...act, lat: lat!, lng: lng! });
+
+      // Check if coordinates overlap with an already added marker; if so, apply slight micro-offset for map visibility
+      let finalLat = lat!;
+      let finalLng = lng!;
+      const overlapCount = result.filter(
+        (r) => Math.abs(r.lat - finalLat) < 0.0001 && Math.abs(r.lng - finalLng) < 0.0001
+      ).length;
+
+      if (overlapCount > 0) {
+        finalLat += overlapCount * 0.0002;
+        finalLng += overlapCount * 0.0002;
+      }
+
+      result.push({ ...act, lat: finalLat, lng: finalLng });
     }
 
     return result;
