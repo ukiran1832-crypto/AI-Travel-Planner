@@ -186,7 +186,7 @@ export const TripView: React.FC<TripViewProps> = ({
         </div>
 
         {/* Right Col: OpenStreetMap (5 cols) */}
-        <div className="lg:col-span-5 h-[500px] lg:h-[calc(100vh-140px)] sticky top-24">
+        <div className="lg:col-span-5 h-[420px] sm:h-[500px] lg:h-[calc(100dvh-140px)] lg:sticky lg:top-24 lg:self-start">
           <OpenStreetMapViewer
             destination={trip.destination}
             centerLat={trip.destination_lat}

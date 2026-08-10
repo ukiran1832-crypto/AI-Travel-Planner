@@ -1,5 +1,30 @@
 import { Trip } from '../types/trip';
 
+export const formatTripForSharing = (trip: Trip) => {
+  const currencySymbol = trip.budget_breakdown?.currency_symbol || '';
+  const currency = trip.currency || trip.budget_breakdown?.currency || 'USD';
+  const travelers = trip.travelers_count || 1;
+  const itinerary = trip.days?.map((day) => {
+    const activities = day.activities.map((activity) =>
+      `  - ${activity.time_slot}: ${activity.place_name} (${activity.category})${activity.address ? ` - ${activity.address}` : ''}`
+    ).join('\n');
+    return `Day ${day.day_number} - ${day.title}${day.date ? ` (${day.date})` : ''}\n${day.summary}\n${activities}`;
+  }).join('\n\n') || 'Itinerary details are available in WanderAI.';
+
+  return [
+    `${trip.title} - WanderAI Travel Plan`,
+    `Destination: ${trip.destination}`,
+    `Dates: ${trip.start_date} to ${trip.end_date}`,
+    `Duration: ${trip.total_days} days`,
+    `Travelers: ${travelers} (${trip.companion})`,
+    `Budget style: ${trip.budget_tier}`,
+    `Estimated total budget: ${currencySymbol}${Math.round(trip.total_estimated_cost).toLocaleString('en-US')} ${currency}`,
+    '',
+    'Day-by-day itinerary:',
+    itinerary,
+  ].join('\n');
+};
+
 /**
  * Export trip details into a clean, formatted PDF document.
  */

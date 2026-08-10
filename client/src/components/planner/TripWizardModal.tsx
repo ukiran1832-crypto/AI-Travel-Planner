@@ -159,12 +159,12 @@ export const TripWizardModal: React.FC<TripWizardModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto p-3 sm:p-4 bg-black/80 backdrop-blur-md">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="relative w-full max-w-2xl glass-panel p-8 rounded-3xl border border-white/10 shadow-2xl overflow-hidden min-h-[520px] flex flex-col justify-between"
+        className="relative w-full max-w-2xl my-auto glass-panel p-5 sm:p-8 rounded-3xl border border-white/10 shadow-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2rem)] overflow-y-auto min-h-0 sm:min-h-[520px] flex flex-col justify-between"
       >
         {/* Close Button */}
         {!isGenerating && (

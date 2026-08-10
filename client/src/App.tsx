@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Compass, Sparkles, MapPin, Calendar, HeartHandshake } from 'lucide-react';
+import { Compass, Sparkles, MapPin, Calendar, HeartHandshake, Menu, X } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthModal } from './components/auth/AuthModal';
 import { UserProfileDropdown } from './components/auth/UserProfileDropdown';
 import { TripWizardModal } from './components/planner/TripWizardModal';
 import { TripView } from './components/planner/TripView';
 import { Trip } from './types/trip';
-import { exportTripToPdf, exportTripToIcs } from './utils/exportHelpers';
+import { exportTripToPdf, exportTripToIcs, formatTripForSharing } from './utils/exportHelpers';
 import { ThemeProvider, ThemeToggle } from './context/ThemeContext';
 
 function NavigationHeader({
@@ -17,15 +17,16 @@ function NavigationHeader({
   onOpenWizard: () => void;
 }) {
   const { user } = useAuth();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 glass-panel border-b border-white/10 px-6 py-4">
-      <div className="max-w-7xl mx-auto flex items-center justify-between">
+    <header className="sticky top-0 z-40 glass-panel border-b border-white/10 px-4 py-3 sm:px-6 sm:py-4">
+      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center space-x-3 cursor-pointer">
-          <div className="p-2 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 shadow-glow">
-            <Compass className="w-6 h-6 text-white" />
+          <div className="p-1.5 sm:p-2 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 shadow-glow">
+            <Compass className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
           </div>
-          <span className="brand-wordmark text-xl font-bold font-sans tracking-tight bg-gradient-to-r from-white via-gray-200 to-blue-400 bg-clip-text text-transparent">
+          <span className="brand-wordmark text-lg sm:text-xl font-bold font-sans tracking-tight bg-gradient-to-r from-white via-gray-200 to-blue-400 bg-clip-text text-transparent">
             WanderAI
           </span>
         </div>
@@ -36,11 +37,11 @@ function NavigationHeader({
           <a href="#explore" className="hover:text-blue-400 transition-colors">Explore Trips</a>
         </nav>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           <ThemeToggle />
           <button
             onClick={onOpenWizard}
-            className="px-4 py-2 rounded-xl text-sm font-medium bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-glow transition-all flex items-center space-x-1.5"
+            className="hidden sm:flex px-4 py-2 rounded-xl text-sm font-medium bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-glow transition-all items-center space-x-1.5"
           >
             <Sparkles className="w-4 h-4 text-blue-300" />
             <span>New AI Trip</span>
@@ -51,13 +52,30 @@ function NavigationHeader({
           ) : (
             <button
               onClick={onOpenAuth}
-              className="px-4 py-2 rounded-xl text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-all"
+              className="hidden sm:block px-4 py-2 rounded-xl text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 transition-all"
             >
               Sign In
             </button>
           )}
+          <button
+            type="button"
+            aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            onClick={() => setIsMenuOpen((open) => !open)}
+            className="sm:hidden p-2 rounded-xl glass-card border border-white/10 text-gray-200"
+          >
+            {isMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         </div>
       </div>
+      {isMenuOpen && (
+        <div className="sm:hidden max-w-7xl mx-auto pt-3 mt-1 border-t border-white/10 flex flex-col gap-1">
+          <a href="#features" onClick={() => setIsMenuOpen(false)} className="px-3 py-3 rounded-xl text-sm text-gray-300 hover:bg-white/5">Features</a>
+          <a href="#how-it-works" onClick={() => setIsMenuOpen(false)} className="px-3 py-3 rounded-xl text-sm text-gray-300 hover:bg-white/5">How it Works</a>
+          <a href="#explore" onClick={() => setIsMenuOpen(false)} className="px-3 py-3 rounded-xl text-sm text-gray-300 hover:bg-white/5">Explore Trips</a>
+          <button onClick={() => { setIsMenuOpen(false); onOpenWizard(); }} className="mt-1 px-3 py-3 rounded-xl text-left text-sm font-medium text-white bg-blue-600">Plan a New AI Trip</button>
+          {!user && <button onClick={() => { setIsMenuOpen(false); onOpenAuth(); }} className="px-3 py-3 rounded-xl text-left text-sm text-gray-300 hover:bg-white/5">Sign In</button>}
+        </div>
+      )}
     </header>
   );
 }
@@ -79,9 +97,32 @@ function MainAppContent() {
         onUpdateTrip={(updated) => setActiveTrip(updated)}
         onExportPdf={() => exportTripToPdf(activeTrip)}
         onExportIcs={() => exportTripToIcs(activeTrip)}
-        onShare={() => {
-          navigator.clipboard?.writeText(window.location.href);
-          alert('✨ Trip link copied to clipboard! Share it with your travel buddies.');
+        onShare={async () => {
+          const text = formatTripForSharing(activeTrip);
+          const shareUrl = window.location.href;
+          try {
+            if (navigator.share) {
+              await navigator.share({ title: activeTrip.title, text, url: shareUrl });
+              return;
+            }
+
+            if (navigator.clipboard) {
+              await navigator.clipboard.writeText(`${text}\n\nView in WanderAI: ${shareUrl}`);
+            } else {
+              const textarea = document.createElement('textarea');
+              textarea.value = `${text}\n\nView in WanderAI: ${shareUrl}`;
+              textarea.style.position = 'fixed';
+              textarea.style.opacity = '0';
+              document.body.appendChild(textarea);
+              textarea.select();
+              document.execCommand('copy');
+              document.body.removeChild(textarea);
+            }
+            alert('Trip details copied to clipboard.');
+          } catch (error) {
+            if (error instanceof DOMException && error.name === 'AbortError') return;
+            alert('Unable to share this trip right now.');
+          }
         }}
       />
     );
