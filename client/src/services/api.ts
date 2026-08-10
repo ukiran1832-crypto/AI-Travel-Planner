@@ -1,10 +1,9 @@
 import { GenerateTripRequest, Trip } from '../types/trip';
 
-const API_BASE_URL = (
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.VITE_API_BASE_URL ||
-  '/api/v1'
-).replace(/\/$/, '');
+const configuredApiUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL;
+const API_BASE_URL = (configuredApiUrl || '/api/v1').replace(/\/$/, '').endsWith('/api/v1')
+  ? (configuredApiUrl || '/api/v1').replace(/\/$/, '')
+  : `${(configuredApiUrl || '/api/v1').replace(/\/$/, '')}/api/v1`;
 
 if (!API_BASE_URL) {
   throw new Error('API is not configured. Set VITE_API_URL to the backend /api/v1 URL.');
