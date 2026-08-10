@@ -2,6 +2,23 @@ export type TripStatus = 'draft' | 'planned' | 'ongoing' | 'completed' | 'archiv
 export type TravelCompanion = 'solo' | 'couple' | 'family' | 'friends' | 'business';
 export type BudgetTier = 'budget' | 'moderate' | 'luxury' | 'ultra_luxury';
 
+export interface BudgetBreakdown {
+  currency: string;
+  currency_symbol: string;
+  exchange_rate: number;
+  travel_to_destination: number;
+  accommodation: number;
+  food: number;
+  local_transportation: number;
+  transportation: number;
+  activities: number;
+  miscellaneous: number;
+  total: number;
+  per_traveler: number;
+  per_day: number;
+  per_traveler_per_day: number;
+}
+
 export interface Activity {
   id?: string;
   day_id?: string;
@@ -34,6 +51,7 @@ export interface Trip {
   id?: string;
   user_id?: string;
   title: string;
+  starting_location: string;
   destination: string;
   destination_lat?: number;
   destination_lng?: number;
@@ -41,9 +59,12 @@ export interface Trip {
   end_date: string;
   total_days: number;
   companion: TravelCompanion;
+  travelers_count: number;
+  currency: string;
   budget_tier: BudgetTier;
   interests: string[];
   total_estimated_cost: number;
+  budget_breakdown?: BudgetBreakdown;
   cover_image_url?: string;
   status: TripStatus;
   is_public: boolean;
@@ -54,11 +75,15 @@ export interface Trip {
 }
 
 export interface GenerateTripRequest {
+  startingLocation: string;
   destination: string;
   startDate: string;
   endDate: string;
   companion: TravelCompanion;
+  travelersCount?: number;
+  currency?: string;
   budgetTier: BudgetTier;
   interests: string[];
   customPrompt?: string;
 }
+

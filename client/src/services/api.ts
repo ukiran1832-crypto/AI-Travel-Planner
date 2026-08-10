@@ -1,6 +1,10 @@
 import { GenerateTripRequest, Trip } from '../types/trip';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL?.replace(/\/$/, '');
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_API_BASE_URL ||
+  '/api/v1'
+).replace(/\/$/, '');
 
 if (!API_BASE_URL) {
   throw new Error('API is not configured. Set VITE_API_URL to the backend /api/v1 URL.');
@@ -37,9 +41,44 @@ export const swapActivityApi = async (
   return parseResponse(response);
 };
 
-export const geocodePlace = async (query: string, destination?: string) => {
+export type GeocodeResult = {
+  latitude: number | null;
+  longitude: number | null;
+  displayName: string | null;
+  address?: string | null;
+  found: boolean;
+};
+
+export const geocodePlace = async (query: string, destination?: string): Promise<GeocodeResult | null> => {
   const response = await fetch(`${API_BASE_URL}/ai/geocode`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, destination }),
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, destination: destination?.trim() || undefined }),
   });
-  return parseResponse(response) as Promise<{ latitude: number; longitude: number; address: string }>;
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(result?.error || `Request failed (${response.status}).`);
+  }
+
+  const data = result?.data as GeocodeResult | undefined;
+  if (!data?.found || !Number.isFinite(data.latitude) || !Number.isFinite(data.longitude)) {
+    return null;
+  }
+
+  return data;
+};
+
+export const fetchCurrenciesApi = async () => {
+  const response = await fetch(`${API_BASE_URL}/ai/currencies`);
+  return parseResponse(response) as Promise<Array<{ code: string; name: string; symbol: string }>>;
+};
+
+export const convertCurrencyApi = async (fromAmount: number, fromCurrency: string, toCurrency: string) => {
+  const response = await fetch(`${API_BASE_URL}/ai/convert-currency`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fromAmount, fromCurrency, toCurrency }),
+  });
+  return parseResponse(response) as Promise<{ convertedAmount: number; currency: string; symbol: string; formatted: string }>;
 };

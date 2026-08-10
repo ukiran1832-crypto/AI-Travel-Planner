@@ -37,6 +37,30 @@ const BUDGET_TIERS: { id: BudgetTier; label: string; desc: string; icon: string 
   { id: 'ultra_luxury', label: 'Ultra Luxury', desc: 'Boutique estates, private jets, VIP access', icon: '👑' },
 ];
 
+const POPULAR_CURRENCIES = [
+  { code: 'INR', label: 'INR - Indian Rupee (₹)', symbol: '₹' },
+  { code: 'USD', label: 'USD - US Dollar ($)', symbol: '$' },
+  { code: 'EUR', label: 'EUR - Euro (€)', symbol: '€' },
+  { code: 'AED', label: 'AED - UAE Dirham (د.إ)', symbol: 'د.إ' },
+  { code: 'GBP', label: 'GBP - British Pound (£)', symbol: '£' },
+  { code: 'JPY', label: 'JPY - Japanese Yen (¥)', symbol: '¥' },
+  { code: 'AUD', label: 'AUD - Australian Dollar (A$)', symbol: 'A$' },
+  { code: 'CAD', label: 'CAD - Canadian Dollar (C$)', symbol: 'C$' },
+  { code: 'SGD', label: 'SGD - Singapore Dollar (S$)', symbol: 'S$' },
+  { code: 'SAR', label: 'SAR - Saudi Riyal (﷼)', symbol: '﷼' },
+  { code: 'CHF', label: 'CHF - Swiss Franc (CHF)', symbol: 'CHF' },
+  { code: 'CNY', label: 'CNY - Chinese Yuan (¥)', symbol: '¥' },
+  { code: 'NZD', label: 'NZD - New Zealand Dollar (NZ$)', symbol: 'NZ$' },
+  { code: 'HKD', label: 'HKD - Hong Kong Dollar (HK$)', symbol: 'HK$' },
+  { code: 'KRW', label: 'KRW - South Korean Won (₩)', symbol: '₩' },
+  { code: 'THB', label: 'THB - Thai Baht (฿)', symbol: '฿' },
+  { code: 'MYR', label: 'MYR - Malaysian Ringgit (RM)', symbol: 'RM' },
+  { code: 'BRL', label: 'BRL - Brazilian Real (R$)', symbol: 'R$' },
+  { code: 'ZAR', label: 'ZAR - South African Rand (R)', symbol: 'R' },
+  { code: 'MXN', label: 'MXN - Mexican Peso ($)', symbol: '$' },
+  { code: 'TRY', label: 'TRY - Turkish Lira (₺)', symbol: '₺' },
+];
+
 const INTEREST_TAGS = [
   'Culinary & Street Food',
   'Museums & History',
@@ -58,9 +82,12 @@ export const TripWizardModal: React.FC<TripWizardModalProps> = ({
   const [step, setStep] = useState(1);
   const today = new Date().toISOString().slice(0, 10);
   const [destination, setDestination] = useState('');
+  const [startingLocation, setStartingLocation] = useState('');
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
   const [companion, setCompanion] = useState<TravelCompanion>('solo');
+  const [travelersCount, setTravelersCount] = useState<number>(1);
+  const [currency, setCurrency] = useState<string>('INR');
   const [budgetTier, setBudgetTier] = useState<BudgetTier>('moderate');
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [customPrompt, setCustomPrompt] = useState('');
@@ -78,20 +105,24 @@ export const TripWizardModal: React.FC<TripWizardModalProps> = ({
   };
 
   const handleGenerate = async () => {
-    if (!destination.trim()) {
-      alert('Enter a destination before generating your itinerary.');
+    if (!startingLocation.trim() || !destination.trim()) {
+      alert('Enter both your starting location and destination before generating your itinerary.');
       return;
     }
     if (new Date(`${endDate}T00:00:00`) < new Date(`${startDate}T00:00:00`)) {
       alert('End date must be on or after the start date.');
       return;
     }
+    if (isNaN(travelersCount) || travelersCount < 1) {
+      alert('Number of travelers must be at least 1.');
+      return;
+    }
     setIsGenerating(true);
 
     const tips = [
-      'Querying Gemini 2.0 AI for geotagged places...',
+      'Querying Gemini AI for geotagged places...',
       'Optimizing daily route travel distances...',
-      'Calculating budget estimates & hidden gems...',
+      'Calculating currency exchange rates & budget estimates...',
       'Finalizing your personalized itinerary...',
     ];
 
@@ -103,10 +134,13 @@ export const TripWizardModal: React.FC<TripWizardModalProps> = ({
 
     try {
       const request: GenerateTripRequest = {
+        startingLocation,
         destination,
         startDate,
         endDate,
         companion,
+        travelersCount,
+        currency,
         budgetTier,
         interests: selectedInterests,
         customPrompt,
@@ -189,9 +223,22 @@ export const TripWizardModal: React.FC<TripWizardModalProps> = ({
               {step === 1 && (
                 <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
                   <h2 className="text-2xl font-bold text-white mb-1">Where are you heading?</h2>
-                  <p className="text-sm text-gray-400 mb-6">Choose your destination and travel dates.</p>
+                  <p className="text-sm text-gray-400 mb-6">Choose where you are traveling from, your destination, and dates.</p>
 
                   <div className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-medium text-gray-400 mb-1">Where are you traveling from?</label>
+                      <div className="relative">
+                        <MapPin className="absolute left-3.5 top-3.5 w-4 h-4 text-emerald-400" />
+                        <input
+                          type="text"
+                          value={startingLocation}
+                          onChange={(e) => setStartingLocation(e.target.value)}
+                          placeholder="e.g. Vijayawada, India"
+                          className="w-full pl-10 pr-4 py-3 rounded-xl glass-input text-sm font-medium"
+                        />
+                      </div>
+                    </div>
                     <div>
                       <label className="block text-xs font-medium text-gray-400 mb-1">Destination City or Region</label>
                       <div className="relative">
@@ -265,6 +312,63 @@ export const TripWizardModal: React.FC<TripWizardModalProps> = ({
                             <span className="text-xs font-semibold block">{c.label}</span>
                           </button>
                         ))}
+                      </div>
+                    </div>
+
+                    {/* Traveler Count & Currency Row */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-gray-400 mb-1.5 flex items-center space-x-1">
+                          <Users className="w-3.5 h-3.5 text-blue-400" />
+                          <span>Number of Travelers</span>
+                        </label>
+                        <div className="flex items-center space-x-2">
+                          <button
+                            type="button"
+                            onClick={() => setTravelersCount((prev) => Math.max(1, prev - 1))}
+                            className="w-10 h-10 rounded-xl glass-card border border-white/10 flex items-center justify-center text-base font-bold text-gray-200 hover:bg-white/10 transition-colors"
+                          >
+                            -
+                          </button>
+                          <input
+                            type="number"
+                            min={1}
+                            value={travelersCount}
+                            onChange={(e) => {
+                              const val = parseInt(e.target.value, 10);
+                              if (!isNaN(val)) setTravelersCount(val);
+                            }}
+                            onBlur={() => {
+                              if (isNaN(travelersCount) || travelersCount < 1) setTravelersCount(1);
+                            }}
+                            className="w-full text-center py-2 rounded-xl glass-input text-sm font-bold text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setTravelersCount((prev) => prev + 1)}
+                            className="w-10 h-10 rounded-xl glass-card border border-white/10 flex items-center justify-center text-base font-bold text-gray-200 hover:bg-white/10 transition-colors"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-gray-400 mb-1.5 flex items-center space-x-1">
+                          <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>Preferred Display Currency</span>
+                        </label>
+                        <select
+                          value={currency}
+                          onChange={(e) => setCurrency(e.target.value)}
+                          className="w-full py-2.5 px-3 rounded-xl glass-input text-xs font-semibold text-white bg-gray-900/90 border border-white/10 focus:border-emerald-500 focus:outline-none"
+                        >
+                          {POPULAR_CURRENCIES.map((c) => (
+                            <option key={c.code} value={c.code} className="bg-gray-900 text-white">
+                              {c.label}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     </div>
 

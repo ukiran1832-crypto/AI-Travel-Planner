@@ -7,6 +7,7 @@ import { TripWizardModal } from './components/planner/TripWizardModal';
 import { TripView } from './components/planner/TripView';
 import { Trip } from './types/trip';
 import { exportTripToPdf, exportTripToIcs } from './utils/exportHelpers';
+import { ThemeProvider, ThemeToggle } from './context/ThemeContext';
 
 function NavigationHeader({
   onOpenAuth,
@@ -24,7 +25,7 @@ function NavigationHeader({
           <div className="p-2 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 shadow-glow">
             <Compass className="w-6 h-6 text-white" />
           </div>
-          <span className="text-xl font-bold font-sans tracking-tight bg-gradient-to-r from-white via-gray-200 to-blue-400 bg-clip-text text-transparent">
+          <span className="brand-wordmark text-xl font-bold font-sans tracking-tight bg-gradient-to-r from-white via-gray-200 to-blue-400 bg-clip-text text-transparent">
             WanderAI
           </span>
         </div>
@@ -36,6 +37,7 @@ function NavigationHeader({
         </nav>
 
         <div className="flex items-center space-x-3">
+          <ThemeToggle />
           <button
             onClick={onOpenWizard}
             className="px-4 py-2 rounded-xl text-sm font-medium bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-glow transition-all flex items-center space-x-1.5"
@@ -127,7 +129,7 @@ function MainAppContent() {
         </div>
 
         {/* Feature Pill Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-4xl text-left mt-6">
+        <div id="features" className="scroll-mt-24 grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-4xl text-left mt-6">
           <div className="glass-panel p-6 rounded-2xl hover:border-blue-500/40 transition-all group">
             <MapPin className="w-8 h-8 text-blue-400 mb-4 group-hover:scale-110 transition-transform" />
             <h3 className="text-lg font-semibold text-white mb-1">OpenStreetMap Route View</h3>
@@ -148,6 +150,47 @@ function MainAppContent() {
         </div>
       </main>
 
+      <section id="how-it-works" className="scroll-mt-24 w-full max-w-5xl mx-auto px-4 pb-24">
+        <div className="glass-panel rounded-2xl border border-white/10 p-6 md:p-8">
+          <h2 className="text-2xl font-bold text-white mb-2">How It Works</h2>
+          <p className="text-sm text-gray-400 mb-6">A simple flow from trip idea to an interactive travel plan.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[
+              'Choose your starting location, destination, and trip dates.',
+              'Select the number of days and travelers.',
+              'Choose your travel style, budget, and preferred currency.',
+              'Gemini generates a personalized day-by-day itinerary.',
+              'Review verified activity locations on the OpenStreetMap view.',
+              'Check the weather forecast and estimated trip budget.',
+            ].map((step, index) => (
+              <div key={step} className="glass-card rounded-xl border border-white/10 p-4 flex items-start gap-3">
+                <span className="w-7 h-7 rounded-lg bg-blue-600/20 border border-blue-500/30 text-blue-400 text-xs font-bold grid place-items-center shrink-0">
+                  {index + 1}
+                </span>
+                <p className="text-sm text-gray-300 leading-relaxed">{step}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="explore" className="scroll-mt-24 w-full max-w-5xl mx-auto px-4 pb-24">
+        <div className="glass-panel rounded-2xl border border-white/10 p-6 md:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+          <div>
+            <h2 className="text-2xl font-bold text-white mb-2">Explore Trips</h2>
+            <p className="text-sm text-gray-400 max-w-2xl">
+              Create an AI itinerary and explore its day-by-day activities, verified map locations, weather, and estimated budget in one place.
+            </p>
+          </div>
+          <button
+            onClick={() => setIsWizardOpen(true)}
+            className="shrink-0 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm shadow-glow transition-all"
+          >
+            Plan a Trip
+          </button>
+        </div>
+      </section>
+
       <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
 
       <TripWizardModal
@@ -166,8 +209,10 @@ function MainAppContent() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <MainAppContent />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <MainAppContent />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

@@ -39,10 +39,10 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 );
 CREATE TABLE IF NOT EXISTS public.trips (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  title VARCHAR(255) NOT NULL, destination VARCHAR(255) NOT NULL, destination_lat DOUBLE PRECISION, destination_lng DOUBLE PRECISION,
+  title VARCHAR(255) NOT NULL, starting_location VARCHAR(255) NOT NULL DEFAULT '', destination VARCHAR(255) NOT NULL, destination_lat DOUBLE PRECISION, destination_lng DOUBLE PRECISION,
   start_date DATE NOT NULL, end_date DATE NOT NULL, total_days INT NOT NULL,
   companion public.travel_companion DEFAULT 'solo', budget_tier public.budget_tier DEFAULT 'moderate', interests TEXT[] DEFAULT '{}',
-  total_estimated_cost NUMERIC(10,2) DEFAULT 0, cover_image_url TEXT, status public.trip_status DEFAULT 'planned',
+  travelers_count INT NOT NULL DEFAULT 1, currency VARCHAR(3) NOT NULL DEFAULT 'USD', budget_breakdown JSONB, total_estimated_cost NUMERIC(10,2) DEFAULT 0, cover_image_url TEXT, status public.trip_status DEFAULT 'planned',
   is_public BOOLEAN DEFAULT false, share_code VARCHAR(64) UNIQUE, created_at TIMESTAMPTZ DEFAULT now(), updated_at TIMESTAMPTZ DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS public.itinerary_days (
@@ -65,6 +65,10 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFA
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT now();
 ALTER TABLE public.trips ADD COLUMN IF NOT EXISTS destination_lat DOUBLE PRECISION;
 ALTER TABLE public.trips ADD COLUMN IF NOT EXISTS destination_lng DOUBLE PRECISION;
+ALTER TABLE public.trips ADD COLUMN IF NOT EXISTS starting_location VARCHAR(255) NOT NULL DEFAULT '';
+ALTER TABLE public.trips ADD COLUMN IF NOT EXISTS travelers_count INT NOT NULL DEFAULT 1;
+ALTER TABLE public.trips ADD COLUMN IF NOT EXISTS currency VARCHAR(3) NOT NULL DEFAULT 'USD';
+ALTER TABLE public.trips ADD COLUMN IF NOT EXISTS budget_breakdown JSONB;
 ALTER TABLE public.trips ADD COLUMN IF NOT EXISTS interests TEXT[] DEFAULT '{}';
 ALTER TABLE public.trips ADD COLUMN IF NOT EXISTS total_estimated_cost NUMERIC(10,2) DEFAULT 0;
 ALTER TABLE public.trips ADD COLUMN IF NOT EXISTS cover_image_url TEXT;

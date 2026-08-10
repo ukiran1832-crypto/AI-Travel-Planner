@@ -18,6 +18,9 @@ import { WeatherForecastCard } from './WeatherForecastCard';
 import { OpenStreetMapViewer } from '../maps/OpenStreetMapViewer';
 import { geocodePlace, swapActivityApi } from '../../services/api';
 
+import { TripBudgetCard } from './TripBudgetCard';
+import { ThemeToggle } from '../../context/ThemeContext';
+
 interface TripViewProps {
   trip: Trip;
   onBackToHome: () => void;
@@ -74,10 +77,16 @@ export const TripView: React.FC<TripViewProps> = ({
   const handleSaveCustomActivity = async (activity: Activity) => {
     if (!trip.days || addDayIndex === null) return;
     try {
-      const location = await geocodePlace(`${activity.place_name}, ${activity.address || trip.destination}`, trip.destination);
+      const location = await geocodePlace(`${activity.place_name}, ${trip.destination}${activity.address ? `, ${activity.address}` : ''}`, trip.destination);
       const newDays = trip.days.map((day) => ({ ...day, activities: [...day.activities] }));
       const activities = newDays[addDayIndex].activities;
-      activities.push({ ...activity, address: location.address || activity.address, latitude: location.latitude, longitude: location.longitude, order_index: activities.length + 1 });
+      activities.push({
+        ...activity,
+        address: location?.displayName || location?.address || activity.address,
+        latitude: location?.latitude ?? undefined,
+        longitude: location?.longitude ?? undefined,
+        order_index: activities.length + 1,
+      });
       onUpdateTrip({ ...trip, days: newDays });
       setAddDayIndex(null);
     } catch (error) {
@@ -108,6 +117,7 @@ export const TripView: React.FC<TripViewProps> = ({
 
               {/* Metadata Pills */}
               <div className="flex flex-wrap items-center gap-3 text-xs text-gray-400">
+                <span>From: <strong className="text-gray-200">{trip.starting_location}</strong></span>
                 <span className="flex items-center space-x-1">
                   <MapPin className="w-3.5 h-3.5 text-blue-400" />
                   <strong className="text-gray-200">{trip.destination}</strong>
@@ -125,7 +135,7 @@ export const TripView: React.FC<TripViewProps> = ({
 
                 <span className="flex items-center space-x-1 text-emerald-400 font-semibold">
                   <DollarSign className="w-3.5 h-3.5" />
-                  <span>Total Est: ${trip.total_estimated_cost}</span>
+                  <span>Total Est: {trip.budget_breakdown?.currency_symbol || '$'}{trip.total_estimated_cost.toLocaleString()}</span>
                 </span>
               </div>
             </div>
@@ -133,6 +143,7 @@ export const TripView: React.FC<TripViewProps> = ({
 
           {/* Export & Share Actions */}
           <div className="flex items-center space-x-3 self-end md:self-auto">
+            <ThemeToggle />
             {onExportPdf && (
               <button
                 onClick={onExportPdf}
@@ -185,7 +196,8 @@ export const TripView: React.FC<TripViewProps> = ({
             onSelectActivity={(act) => setSelectedActivity(act)}
           />
         </div>
-        <div className="lg:col-span-12">
+        <div className="lg:col-span-12 space-y-6">
+          <TripBudgetCard trip={trip} />
           <WeatherForecastCard
             destination={trip.destination}
             latitude={trip.destination_lat}

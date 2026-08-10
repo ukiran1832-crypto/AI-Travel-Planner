@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { divIcon, LatLngBounds, LatLngExpression } from 'leaflet';
 import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
 import { Activity } from '../../types/trip';
@@ -126,6 +126,8 @@ export function OpenStreetMapViewer({
 }: OpenStreetMapViewerProps) {
   const [viewMode, setViewMode] = useState<'day' | 'all'>('day');
   const [geocodedMap, setGeocodedMap] = useState<Record<string, { lat: number; lng: number; address?: string }>>({});
+  const [failedGeocodes, setFailedGeocodes] = useState<Record<string, true>>({});
+  const geocodeRequests = useRef(new Set<string>());
 
   const activeRawList = viewMode === 'all' && allActivities && allActivities.length > 0 ? allActivities : activities;
 
@@ -133,30 +135,62 @@ export function OpenStreetMapViewer({
   useEffect(() => {
     let isCancelled = false;
     const unlocated = activeRawList.filter(
-      (act) => (!Number.isFinite(act.latitude) || !Number.isFinite(act.longitude)) && act.place_name && !geocodedMap[act.place_name]
+      (act) => {
+        const key = `${destination.trim().toLowerCase()}::${act.place_name.trim().toLowerCase()}::${(act.address || '').trim().toLowerCase()}`;
+        return (
+          act.place_name &&
+          (!Number.isFinite(act.latitude) || !Number.isFinite(act.longitude)) &&
+          !geocodedMap[key] &&
+          !failedGeocodes[key] &&
+          !geocodeRequests.current.has(key)
+        );
+      }
     );
 
     if (unlocated.length === 0) return;
 
-    unlocated.forEach(async (act) => {
+    const geocodeActivity = async (act: Activity) => {
+      const key = `${destination.trim().toLowerCase()}::${act.place_name.trim().toLowerCase()}::${(act.address || '').trim().toLowerCase()}`;
+      geocodeRequests.current.add(key);
       try {
-        const query = `${act.place_name}, ${act.address || destination}`;
+        const query = `${act.place_name}, ${destination}${act.address ? `, ${act.address}` : ''}`;
         const coords = await geocodePlace(query, destination);
-        if (!isCancelled && coords && Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)) {
+        if (isCancelled) {
+          geocodeRequests.current.delete(key);
+          return;
+        }
+
+        if (coords && Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)) {
           setGeocodedMap((prev) => ({
             ...prev,
-            [act.place_name]: { lat: coords.latitude, lng: coords.longitude, address: coords.address },
+            [key]: {
+              lat: coords.latitude as number,
+              lng: coords.longitude as number,
+              address: coords.displayName || coords.address || undefined,
+            },
           }));
+        } else {
+          setFailedGeocodes((prev) => ({ ...prev, [key]: true }));
+          console.warn(`Could not geocode ${act.place_name}: location not found within ${destination}.`);
         }
       } catch (err) {
-        console.warn(`Could not geocode ${act.place_name}:`, err);
+        if (!isCancelled) {
+          setFailedGeocodes((prev) => ({ ...prev, [key]: true }));
+          console.warn(`Could not geocode ${act.place_name}:`, err);
+        } else {
+          geocodeRequests.current.delete(key);
+        }
       }
+    };
+
+    unlocated.forEach((act) => {
+      void geocodeActivity(act);
     });
 
     return () => {
       isCancelled = true;
     };
-  }, [activeRawList, destination, geocodedMap]);
+  }, [activeRawList, destination, geocodedMap, failedGeocodes]);
 
   // Clean and prepare locations for rendering all map markers without dropping valid places
   const locatedActivities = useMemo(() => {
@@ -169,7 +203,8 @@ export function OpenStreetMapViewer({
       let lng = act.longitude;
 
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-        const geo = geocodedMap[act.place_name];
+        const key = `${destination.trim().toLowerCase()}::${act.place_name.trim().toLowerCase()}::${(act.address || '').trim().toLowerCase()}`;
+        const geo = geocodedMap[key];
         if (geo) {
           lat = geo.lat;
           lng = geo.lng;
@@ -182,23 +217,11 @@ export function OpenStreetMapViewer({
       if (seenNames.has(normName)) continue;
       seenNames.add(normName);
 
-      // Check if coordinates overlap with an already added marker; if so, apply slight micro-offset for map visibility
-      let finalLat = lat!;
-      let finalLng = lng!;
-      const overlapCount = result.filter(
-        (r) => Math.abs(r.lat - finalLat) < 0.0001 && Math.abs(r.lng - finalLng) < 0.0001
-      ).length;
-
-      if (overlapCount > 0) {
-        finalLat += overlapCount * 0.0002;
-        finalLng += overlapCount * 0.0002;
-      }
-
-      result.push({ ...act, lat: finalLat, lng: finalLng });
+      result.push({ ...act, lat: lat!, lng: lng! });
     }
 
     return result;
-  }, [activeRawList, geocodedMap]);
+  }, [activeRawList, destination, geocodedMap]);
 
   const mapCenter = useMemo<LatLngExpression | null>(() => {
     if (Number.isFinite(centerLat) && Number.isFinite(centerLng)) return [centerLat!, centerLng!];
